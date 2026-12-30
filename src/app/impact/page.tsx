@@ -35,8 +35,8 @@ export default async function ImpactPage() {
 
   return (
     <Page>
-      <div className="pt-10 lg:max-w-3xl">
-        <h1 className="text-[clamp(1.9rem,6vw,3.2rem)]">
+      <div className="max-w-[56rem] pt-8 sm:pt-14">
+        <h1 className="text-[clamp(2.4rem,6vw,4.75rem)]">
           {broken ? "Activity can’t be loaded right now" : local ? "Local test run" : data.decisions.value === 0 ? "Nobody has made a real choice yet" : data.decisions.withheld ? "The pilot has just started" : known ? `${data.choseSolana.value} of ${data.decisions.value} people chose Solana` : `${data.decisions.value} people have chosen so far`}
         </h1>
         <p className="mt-4 max-w-[62ch] text-[1.125rem] text-moss">
@@ -56,7 +56,7 @@ export default async function ImpactPage() {
               <Ledger rows={[
                 { label: "People invited", value: show(data.invited) },
                 { label: "People who chose and agreed", value: show(data.decisions), note: "Counted once each, by their first decision." },
-                { label: "Chose Solana", value: <>{show(data.choseSolana)}{share !== null && <span className="text-moss"> ({share}%)</span>}</>, note: "Out of people who chose and agreed.", strong: true },
+                { label: "Chose Solana", value: <>{show(data.choseSolana)}{share !== null && <span className="text-moss"> ({share}%)</span>}</>, note: "Out of people who chose and agreed." },
                 { label: "Paid on Base", value: show(data.settledBase) },
                 { label: "Paid on Solana", value: show(data.settledSolana) },
                 { label: "Net USDC received on Solana", value: card(data.netSolanaMicro), note: "After delivery fees. Test USDC has no value." },
@@ -74,7 +74,7 @@ export default async function ImpactPage() {
           </>
         )}
 
-        <section className="mt-12 border-t-[1.5px] border-ink pt-6" aria-labelledby="method">
+        <section className="mt-14 rounded-lg bg-mist p-6 sm:p-8" aria-labelledby="method">
           <h2 id="method" className="text-2xl">How we count</h2>
           <ul className="mt-3 grid list-disc gap-2 pl-5">
             <li>We leave out our own accounts, automated tests, leads who pay themselves, and opened links where nobody chose.</li>

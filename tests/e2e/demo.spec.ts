@@ -2,6 +2,14 @@ import { expect, test, type Page } from "@playwright/test";
 import { inspect } from "./helpers";
 
 const network = (page: Page, name: "Base" | "Solana") => page.getByRole("group", { name: "Where do you want to receive it?" }).getByRole("radio", { name });
+const maya = (page: Page) => page.getByRole("region", { name: "Maya’s phone" });
+const lead = (page: Page) => page.getByRole("region", { name: "Your screen" });
+
+/** On a phone only one screen shows at a time. On a desktop both do, so this does nothing. */
+async function look(page: Page, side: "Maya’s phone" | "Your screen") {
+  const tab = page.getByRole("navigation", { name: "Switch screen" }).getByRole("button", { name: side });
+  if (await tab.isVisible()) await tab.click();
+}
 
 /** Anything a judge should never meet: other sites, wallet calls, app errors. */
 function watch(page: Page) {
@@ -17,120 +25,146 @@ test("a judge can finish the whole example quickly, with no wallet, email or out
   const started = Date.now();
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pay your team from Base. Let each person choose where to receive it.");
-  await page.getByRole("link", { name: "Try a payday" }).first().click();
-  await expect(page.getByText("360.00USDC").first()).toBeVisible();
+  await page.getByRole("radiogroup", { name: "Where Maya gets paid" }).getByRole("radio", { name: "Solana" }).check();
+  await expect(page.getByText("Team receives 1,198.00 USDC")).toBeVisible();
+  await page.getByRole("link", { name: "Try a payday" }).last().click();
+  await expect(maya(page).getByText("360.00").first()).toBeVisible();
   await expect(page.getByText("Awaiting sender approval.")).toBeVisible();
   await expect(network(page, "Base")).not.toBeChecked();
   await expect(network(page, "Solana")).not.toBeChecked();
   await page.getByRole("button", { name: "Save my choice" }).click();
   await expect(page.getByText("Choose Base or Solana to continue.")).toBeVisible();
   await network(page, "Solana").check();
-  await page.getByRole("radio", { name: "$100" }).check();
+  await page.getByText("$100", { exact: true }).click();
   await expect(page.getByLabel("What this choice gives you")).toContainText("245.05");
   await page.getByRole("button", { name: "Save my choice" }).click();
-  await page.getByRole("button", { name: "Simulate all three approvals" }).click();
-  await page.getByRole("button", { name: "See the receipt" }).click();
-  await expect(page.getByLabel("Payday total")).toContainText("1,198.00");
-  await expect(page.locator("a[href*=explorer], a[href*=basescan]")).toHaveCount(0);
-  await page.getByRole("button", { name: "Continue as Maya" }).click();
-  await page.getByRole("button", { name: "Simulate this card payment" }).click();
-  await page.getByRole("button", { name: "Simulate a $12.50 purchase" }).click();
-  await expect(page.getByRole("heading", { name: "Your card has $87.50" })).toBeVisible();
-  await expect(page.getByText("245.05USDC is still in your wallet")).toBeVisible();
-  await page.getByRole("button", { name: "Freeze card" }).click();
-  await page.getByRole("button", { name: "Simulate another purchase" }).click();
-  await expect(page.getByText("declined because the card is frozen", { exact: false }).first()).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Your card has $87.50" })).toBeVisible();
-  await page.getByRole("button", { name: "See the result" }).click();
+  await expect(page.getByText("Your choice is with the sender")).toBeVisible();
+
+  await look(page, "Your screen");
+  await page.getByRole("button", { name: "Pay all three" }).click();
   await expect(page.getByRole("heading", { name: "2 of 3 chose Solana" })).toBeVisible();
+  await expect(lead(page)).toContainText("1,198.00");
+  await expect(page.locator("a[href*=explorer], a[href*=basescan]")).toHaveCount(0);
+
+  await look(page, "Maya’s phone");
+  await expect(maya(page).getByText("Received on Solana")).toBeVisible();
+  await page.getByRole("button", { name: "Put $100 on the card" }).click();
+  await page.getByRole("button", { name: "Spend $12.50" }).click();
+  await expect(page.getByRole("heading", { name: "Your card has $87.50" })).toBeVisible();
+  await expect(page.getByText("245.05 USDC is still in your wallet")).toBeVisible();
+  await page.getByRole("button", { name: "Freeze" }).click();
+  await page.getByRole("button", { name: "Spend $12.50" }).click();
+  await expect(page.getByText("Declined. The card is frozen", { exact: false })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your card has $87.50" })).toBeVisible();
   expect(Date.now() - started).toBeLessThan(60_000);
   expect(problems).toEqual([]);
 
   // Second payday reuses the card and skips its price.
-  await page.getByRole("button", { name: "Run the next payday with the same card" }).click();
+  await look(page, "Your screen");
+  await page.getByRole("button", { name: "Run the next payday" }).click();
+  await look(page, "Maya’s phone");
   await expect(network(page, "Solana")).not.toBeChecked();
   await network(page, "Solana").check();
-  await page.getByRole("radio", { name: "$100" }).check();
+  await page.getByText("$100", { exact: true }).click();
   await expect(page.getByLabel("What this choice gives you")).toContainText("255.10");
   await page.getByRole("button", { name: "Save my choice" }).click();
-  await page.getByRole("button", { name: "Simulate all three approvals" }).click();
-  await page.getByRole("button", { name: "See the receipt" }).click();
-  await page.getByRole("button", { name: "Continue as Maya" }).click();
-  await page.getByRole("button", { name: "Simulate this card payment" }).click();
-  await page.getByRole("button", { name: "See the result" }).click();
-  await expect(page.getByText("saved Maya 10.05USDC this payday", { exact: false })).toBeVisible();
+  await look(page, "Your screen");
+  await page.getByRole("button", { name: "Pay all three" }).click();
+  await expect(page.getByRole("heading", { name: "2 of 3 chose Solana" })).toBeVisible();
+  await look(page, "Maya’s phone");
+  await page.getByRole("button", { name: "Put $100 on the card" }).click();
+  await look(page, "Your screen");
+  await expect(page.getByText("Reusing her card saved Maya 10.05 USDC this payday.")).toBeVisible();
 });
 
-for (const [name, tari, maya, leo, headline] of [
-  ["everyone on Base", "Base", "Base", "Base", "0 of 3 chose Solana"],
-  ["everyone on Solana", "Solana", "Solana", "Solana", "3 of 3 chose Solana"],
+for (const [name, choice, headline] of [
+  ["everyone on Base", "Base", "0 of 3 chose Solana"],
+  ["everyone on Solana", "Solana", "3 of 3 chose Solana"],
 ] as const) {
   test(name, async ({ page }) => {
     await page.goto("/demo");
-    await network(page, maya).check();
+    await network(page, choice).check();
     await page.getByRole("button", { name: "Save my choice" }).click();
-    await page.getByRole("radiogroup", { name: "Tari’s network" }).getByRole("radio", { name: tari }).check();
-    await page.getByRole("radiogroup", { name: "Leo’s network" }).getByRole("radio", { name: leo }).check();
-    await page.getByRole("button", { name: "Simulate all three approvals" }).click();
-    await page.getByRole("button", { name: "See the receipt" }).click();
-    await page.getByRole("button", { name: "Continue as Maya" }).click();
-    await page.getByRole("button", { name: maya === "Base" ? "See the result" : "Skip the card" }).click();
+    await look(page, "Your screen");
+    await page.getByText("Change this example").click();
+    for (const who of ["Tari", "Leo"]) await page.getByRole("radiogroup", { name: `${who}’s network` }).getByRole("radio", { name: choice }).check();
+    await page.getByRole("button", { name: "Pay all three" }).click();
     await expect(page.getByRole("heading", { name: headline })).toBeVisible();
+    await look(page, "Maya’s phone");
+    await expect(maya(page).getByText(`Received on ${choice}`)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Skip the card" })).toHaveCount(choice === "Base" ? 0 : 1);
   });
 }
+
+test("the lead can pay the others while Maya decides, and Maya can change her mind until she’s paid", async ({ page }) => {
+  await page.goto("/demo");
+  await look(page, "Your screen");
+  await expect(page.getByRole("button", { name: "Pay Maya" })).toBeDisabled();
+  await page.getByRole("button", { name: "Pay Tari and Leo" }).click();
+  await expect(lead(page).getByRole("status").filter({ hasText: /^Paid$/ })).toHaveCount(2);
+  await look(page, "Maya’s phone");
+  await network(page, "Solana").check();
+  await page.getByRole("button", { name: "Save my choice" }).click();
+  await page.getByRole("button", { name: "Change my choice" }).click();
+  await network(page, "Base").check();
+  await page.getByRole("button", { name: "Save my choice" }).click();
+  await look(page, "Your screen");
+  await page.getByRole("button", { name: "Pay Maya" }).click();
+  await expect(page.getByRole("heading", { name: "1 of 3 chose Solana" })).toBeVisible();
+});
 
 test("one failed payment doesn’t disturb the others, and progress survives a refresh", async ({ page }) => {
   await page.goto("/demo");
   await network(page, "Base").check();
   await page.getByRole("button", { name: "Save my choice" }).click();
+  await look(page, "Your screen");
+  await page.getByText("Change this example").click();
   await page.getByLabel("Make Leo’s payment fail the first time").check();
-  await page.getByRole("button", { name: "Simulate all three approvals" }).click();
-  await expect(page.getByText("This payment failed. No money left your wallet")).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: /^Received$/ })).toHaveCount(2);
+  await page.getByRole("button", { name: "Pay all three" }).click();
+  await expect(page.getByText("Failed. No money left your wallet")).toBeVisible();
+  await expect(lead(page).getByRole("status").filter({ hasText: /^Paid$/ })).toHaveCount(2);
   await page.reload();
-  await page.getByRole("button", { name: "Try Leo again" }).click();
-  await expect(page.getByRole("button", { name: "See the receipt" })).toBeVisible();
-  await page.getByRole("button", { name: "Reset example" }).click();
+  await look(page, "Your screen");
+  await page.getByRole("button", { name: "Retry Leo" }).click();
+  await expect(page.getByRole("heading", { name: "1 of 3 chose Solana" })).toBeVisible();
+  await page.getByRole("button", { name: "Start over" }).click();
   await expect(network(page, "Base")).not.toBeChecked();
 });
 
 test("unaffordable, tiny and odd card amounts are explained and never block the payment", async ({ page }) => {
   await page.goto("/demo");
   await network(page, "Solana").check();
-  await page.getByRole("radio", { name: "Other" }).check();
+  await page.getByText("Other", { exact: true }).click();
   const amount = page.getByLabel("Amount in dollars");
   for (const [value, message] of [["355", "more than this payment"], ["4", "smallest load"], ["-3", "can’t be negative"], ["5.005", "2 decimal places"], ["abc", "as a number"]] as const) {
     await amount.fill(value);
-    await expect(page.locator("#card-problem")).toContainText(message);
+    await expect(page.locator("#demo-card-problem")).toContainText(message);
   }
-  await page.getByRole("radio", { name: "No card" }).check();
+  await page.getByText("No card", { exact: true }).click();
   await page.getByRole("button", { name: "Save my choice" }).click();
-  await expect(page.getByRole("heading", { name: "Approve three payments" })).toBeVisible();
+  await expect(page.getByText("Your choice is with the sender")).toBeVisible();
 });
 
 test("another split recalculates everything", async ({ page }) => {
   await page.goto("/demo");
-  await network(page, "Solana").check();
-  await page.getByRole("button", { name: "Save my choice" }).click();
-  await page.getByRole("button", { name: "Simulate all three approvals" }).click();
-  await page.getByRole("button", { name: "See the receipt" }).click();
-  await page.getByRole("button", { name: "Result" }).click();
-  await page.getByRole("button", { name: "Try another split" }).click();
+  await look(page, "Your screen");
+  await page.getByText("Change this example").click();
   await page.getByLabel("Tari, %").fill("40");
   await expect(page.getByText("need to reach exactly 100%", { exact: false })).toBeVisible();
   await page.getByLabel("Maya, %").fill("40");
-  await page.getByRole("button", { name: "Start with this split" }).click();
-  await expect(page.getByText("480.00USDC").first()).toBeVisible();
+  await page.getByRole("button", { name: "Start again with this split" }).click();
+  await look(page, "Maya’s phone");
+  await expect(maya(page).getByText("480.00").first()).toBeVisible();
 });
 
 test("works from the keyboard", async ({ page }) => {
   await page.goto("/demo");
   await network(page, "Base").focus();
-  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
   await expect(network(page, "Solana")).toBeChecked();
   await page.getByRole("button", { name: "Save my choice" }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "Approve three payments" })).toBeVisible();
+  await expect(page.getByText("Your choice is with the sender")).toBeVisible();
 });
 
 test("live pages on a demo-only server explain themselves", async ({ page }) => {
@@ -154,23 +188,21 @@ test("every demo screen fits and is accessible", async ({ page }, info) => {
   await page.goto("/demo");
   await inspect(page, "demo-1-choose");
   await network(page, "Solana").check();
-  await page.getByRole("radio", { name: "$100" }).check();
-  await page.locator("summary").click();
+  await page.getByText("$100", { exact: true }).click();
   await inspect(page, "demo-2-card-plan");
   await page.getByRole("button", { name: "Save my choice" }).click();
-  await inspect(page, "demo-3-approve");
-  await page.getByRole("button", { name: "Simulate all three approvals" }).click();
-  await page.getByRole("button", { name: "See the receipt" }).waitFor();
-  await page.waitForTimeout(500);
-  await inspect(page, "demo-4-paid");
-  await page.getByRole("button", { name: "See the receipt" }).click();
-  await inspect(page, "demo-5-receipt");
-  await page.getByRole("button", { name: "Continue as Maya" }).click();
-  await inspect(page, "demo-6-fund");
-  await page.getByRole("button", { name: "Simulate this card payment" }).click();
-  await page.getByRole("button", { name: "Simulate a $12.50 purchase" }).click();
+  await inspect(page, "demo-3-waiting");
+  await page.getByText("Change this example").click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await look(page, "Your screen");
+  await inspect(page, "demo-4-lead");
+  await page.getByRole("button", { name: "Pay all three" }).click();
+  await page.getByRole("heading", { name: "2 of 3 chose Solana" }).waitFor();
+  await page.waitForTimeout(700);
+  await inspect(page, "demo-5-paid");
+  await look(page, "Maya’s phone");
+  await inspect(page, "demo-6-received");
+  await page.getByRole("button", { name: "Put $100 on the card" }).click();
+  await page.getByRole("button", { name: "Spend $12.50" }).click();
   await inspect(page, "demo-7-card");
-  await page.getByRole("button", { name: "See the result" }).click();
-  await page.getByRole("button", { name: "Try another split" }).click();
-  await inspect(page, "demo-8-result");
 });

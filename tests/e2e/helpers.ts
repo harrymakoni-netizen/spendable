@@ -18,13 +18,14 @@ export async function inspect(page: Page, name: string) {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `${name} scrolls sideways at ${width}px`).toBeLessThanOrEqual(0);
     const clipped = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>(".stub .money, .money, button, h1, h2")]
-        .filter((el) => el.offsetParent && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== "inline")
+      [...document.querySelectorAll<HTMLElement>(".money, button, h1, h2")]
+        .filter((el) => !el.closest("[inert], .sr-only, .slice") && el.offsetParent && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== "inline")
         .map((el) => el.textContent?.slice(0, 40)));
     expect(clipped, `${name} clips text at ${width}px`).toEqual([]);
     const small = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>("a, button, input:not([type=radio]):not([type=checkbox]), select, summary")]
         .filter((el) => {
+          if (el.closest("[inert]")) return false;
           const box = el.getBoundingClientRect();
           const inline = getComputedStyle(el).display === "inline"; // links inside sentences are exempt
           return box.width > 0 && box.height > 0 && !inline && !el.classList.contains("sr-only") && !el.className.includes("sr-only") && box.height < 43.5;

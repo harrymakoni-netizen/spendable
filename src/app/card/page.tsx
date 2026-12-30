@@ -18,8 +18,8 @@ export default async function CardPage() {
   const person = await currentPerson();
   if (!person) {
     return (
-      <Page narrow>
-        <div className="grid gap-5 pt-10">
+      <Page narrow app>
+        <div className="panel mt-8 grid gap-5">
           <h1 className="text-[clamp(1.9rem,6vw,2.8rem)]">Your virtual card</h1>
           <SignIn intro="Only you can see your card. Sign in with the email address you were paid at." local={env().AUTH_PROVIDER === "local"} />
         </div>
@@ -32,8 +32,8 @@ export default async function CardPage() {
   });
   if (!data) {
     return (
-      <Page narrow>
-        <div className="grid gap-5 pt-10">
+      <Page narrow app>
+        <div className="panel mt-8 grid gap-5">
           <h1 className="text-[clamp(1.9rem,6vw,2.8rem)]">No card yet</h1>
           <p>This page opens once a payment to you on Solana has arrived and been checked. Cards aren’t available for payments on Base.</p>
           <div><Link href="/claim/open" className="btn btn-primary">See your payments</Link></div>
@@ -42,5 +42,5 @@ export default async function CardPage() {
       </Page>
     );
   }
-  return <Page><CardView initial={toJson(data)} /><div className="mt-8"><SignOut email={person.email} /></div></Page>;
+  return <Page app><CardView initial={toJson(data)} /><div className="mt-8"><SignOut email={person.email} /></div></Page>;
 }

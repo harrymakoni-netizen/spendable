@@ -11,12 +11,6 @@ importers:
 
   .:
     dependencies:
-      '@fontsource-variable/besley':
-        specifier: 6.0.1
-        version: 6.0.1
-      '@fontsource-variable/hanken-grotesk':
-        specifier: 6.0.2
-        version: 6.0.2
       '@solana-program/token':
         specifier: 0.19.0
         version: 0.19.0(@solana/kit@8.7.0(typescript@5.9.3))
@@ -441,12 +435,6 @@ packages:
   '@eslint/plugin-kit@0.4.1':
     resolution: {integrity: sha512-43/qtrDUokr7LJqoF2c3+RInu/t4zfrpYdoSDfYyhg52rwLV6TnOvdG4fXm7IkSB3wErkcmJS9iEhjVtOSEjjA==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
-
-  '@fontsource-variable/besley@6.0.1':
-    resolution: {integrity: sha512-PTzcGLhCSN+0YHra2gzKLy8fIrpKv3hiQb9IpS16wSQdTHRKVj37DB2MD27hDK+I1WMSZqLcmpjVjGblLO1PJQ==}
-
-  '@fontsource-variable/hanken-grotesk@6.0.2':
-    resolution: {integrity: sha512-+Gfh8xjP4Tn5gUDwGA10Bi/eA15Wr31ywQFbDasXr15nxsHOnLVivy6BghXwZvsNLNP+L2t4HVSi4igkV0nxdA==}
 
   '@foundry-rs/anvil-darwin-amd64@1.7.1':
     resolution: {integrity: sha512-OgwzwY+FsGrsPyDv4mmbhOwARO8s37YHrm2qaNzgSH4VlKnXgJCrnoT7bpgOhLyBPtxXjBT8L2E3b79deesXRg==}
@@ -3558,10 +3546,6 @@ snapshots:
     dependencies:
       '@eslint/core': 0.17.0
       levn: 0.4.1
-
-  '@fontsource-variable/besley@6.0.1': {}
-
-  '@fontsource-variable/hanken-grotesk@6.0.2': {}
 
   '@foundry-rs/anvil-darwin-amd64@1.7.1':
     optional: true

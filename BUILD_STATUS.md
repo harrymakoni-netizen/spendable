@@ -13,7 +13,7 @@ States: implemented locally, provider verified, blocked, deferred.
 | Date | Milestone | State | Evidence |
 |---|---|---|---|
 | 31 Dec | Integer money, splits and the brief's 360 USDC fixture | Implemented locally | `tests/unit/money.test.ts` |
-| 31 Dec | Guided example: mixed, all Base, all Solana, failure, second payday, reset | Implemented locally | `tests/unit/demo.test.ts`, `tests/e2e/demo.spec.ts`, phone and desktop |
+| 31 Dec | Guided example: mixed, all Base, all Solana, paying early, failure, second payday, reset | Implemented locally | `tests/unit/demo.test.ts`, `tests/e2e/demo.spec.ts`, phone and desktop |
 | 31 Dec | Schema and row level security on every table | Implemented locally | `tests/db/access.test.ts` on real Postgres |
 | 31 Dec | Private links, email codes, wallet proofs, agreement | Implemented locally | `tests/db/access.test.ts`, `tests/e2e/live.spec.ts` with real secp256k1 and ed25519 signatures |
 | 31 Dec | Three-person mixed payday, partial failure, crash recovery, no double payment | Implemented locally | `tests/db/payouts.test.ts` on a local EVM with stand-in contracts; Circle and Solana are stand-ins |
@@ -34,7 +34,7 @@ States: implemented locally, provider verified, blocked, deferred.
 
 ## Last full run
 
-`pnpm check` on the final code: lint and types clean, 130 unit and integration tests passed, production build passed, 23 browser tests passed. One browser test is skipped on the phone project because the desktop project covers all four sizes. `pnpm audit --prod`: no known vulnerabilities.
+`pnpm check` on the final code: lint and types clean, 131 unit and integration tests passed, production build passed, 25 browser tests passed. One browser test is skipped on the phone project because the desktop project covers all four sizes. `pnpm audit --prod`: no known vulnerabilities.
 
 ## Decisions
 
@@ -45,7 +45,8 @@ States: implemented locally, provider verified, blocked, deferred.
 - **The server keeps its own session** after Supabase checks the code, so row security behaves the same locally and hosted.
 - **viem and the Wallet Standard directly,** without wagmi or a wallet modal.
 - **Small groups hidden:** counts of one to four show as "Fewer than 5".
-- **Typeface:** Besley's bold tabular zero is broken, so bold amounts use its normal figures.
+- **Visual identity rebuilt from the supplied logo.** This replaces the ivory and serif direction in the original brief, at Harry's request. White, the logo's deep green (#0B2F24) and lime (#8FCD48), Geologica throughout, and one signature shape: the payday bar, cut at the slant of the S.
+- **The example shows both sides at once.** Maya's phone and the lead's screen react to each other. It replaced a five-step wizard.
 
 ## Problems found by testing and fixed
 

@@ -11,9 +11,9 @@ export const metadata: Metadata = { title: "A payment invitation", description: 
 export default async function ClaimPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   return (
-    <Page narrow>
+    <Page narrow app>
       {isIntegration() ? (
-        <div className="pt-10">
+        <div className="panel mt-8">
           <h1 className="text-[clamp(1.9rem,6vw,2.8rem)]">Someone wants to pay you</h1>
           <p className="mt-4 max-w-[52ch]">Open the invitation, then sign in with the email address it was sent to. After that you’ll see the amount and choose where to receive it.</p>
           <OpenInvite token={token} />

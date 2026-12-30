@@ -66,4 +66,4 @@ Steps 4 and 5 save what the providers returned in `evidence/`.
 
 Read [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) for the provider details and [BUILD_STATUS.md](BUILD_STATUS.md) for what has and hasn't been verified.
 
-Fonts are Besley and Hanken Grotesk, both under the SIL Open Font License.
+The typeface is Geologica, under the SIL Open Font License. `src/components/logo.tsx` holds the logo as vectors.

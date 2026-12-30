@@ -24,14 +24,14 @@ import { Demo } from "@/components/demo/demo";
 import { Page } from "@/components/ui";
 
 function Note() {
-  return <Page narrow><div className="grid gap-5 pt-10"><h1 className="text-[clamp(1.8rem,5vw,2.6rem)]">This part needs the full site</h1>
-    <p>This file holds the home page and the guided example. Payouts and activity need a server and test-network keys.</p>
+  return <Page narrow app><div className="panel mt-8 grid gap-5"><h1 className="text-[clamp(1.8rem,5vw,2.6rem)]">This part needs the full site</h1>
+    <p className="mt-0">This file holds the home page and the guided example. Payouts and activity need a server and test-network keys.</p>
     <div><a href="#/demo" className="btn btn-primary">Try a payday</a></div></div></Page>;
 }
 function App() {
   const [at, setAt] = useState(location.hash.slice(1) || "/");
   useEffect(() => { const go = () => { setAt(location.hash.slice(1) || "/"); scrollTo(0, 0); }; addEventListener("hashchange", go); return () => removeEventListener("hashchange", go); }, []);
-  return at === "/" ? <Home /> : at === "/demo" ? <Page><Demo /></Page> : <Note />;
+  return at === "/" ? <Home /> : at === "/demo" ? <Page app bleed><Demo /></Page> : <Note />;
 }
 createRoot(document.getElementById("root")).render(<App />);`;
 
@@ -52,8 +52,7 @@ const script = result.outputFiles[0]!.text.replace(/<\/script/g, "<\\/script");
 mkdirSync(path.join(ROOT, "preview"), { recursive: true });
 const file = path.join(ROOT, "preview/spendable-example.html");
 writeFileSync(file, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Spendable example</title><style>
-@font-face{font-family:BesleyX;src:url(${font("besley-latin-wght-normal.woff2")}) format("woff2");font-weight:400 900}
-@font-face{font-family:HankenX;src:url(${font("hanken-grotesk-latin-wght-normal.woff2")}) format("woff2");font-weight:100 900}
-:root{--font-besley:BesleyX;--font-hanken:HankenX}
+@font-face{font-family:GeologicaX;src:url(${font("geologica-latin-wght-normal.woff2")}) format("woff2");font-weight:100 900}
+:root{--font-geologica:GeologicaX}
 ${css}</style></head><body><div id="root"></div><script>${script}</script></body></html>`);
 console.info(`Wrote ${path.relative(ROOT, file)}`);

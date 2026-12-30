@@ -57,20 +57,22 @@ export function ClaimView({ initial, origin }: { initial: Claim; origin: string 
 
   const received = claim.receivedNet !== null;
   return (
-    <div className="pt-6">
+    <div className="pt-5">
       <EnvironmentNote environment={claim.environment} />
-      <h1 className="mt-6 text-[clamp(1.6rem,5vw,2.4rem)]">{received ? "You’ve received" : "You’ve been allocated"}</h1>
-      <p className="mt-1"><Usdc micro={BigInt(claim.receivedNet ?? claim.gross)} className="text-[clamp(2.6rem,13vw,5rem)] leading-none font-semibold" /></p>
-      <p className="mt-3">
-        For {claim.title}. {!received && <strong className="font-semibold">{claim.locked ? "The sender is making this payment." : "Awaiting sender approval."}</strong>}
+      <div className={`mt-4 rounded-lg px-5 py-6 sm:px-7 ${received ? "bg-lime" : "bg-white"}`}>
+      <h1 className="text-[1.375rem] leading-tight! tracking-[-0.025em]!">{received ? "You’ve received" : "You’ve been allocated"}</h1>
+      <p className="mt-1"><Usdc micro={BigInt(claim.receivedNet ?? claim.gross)} unit={false} className="text-[clamp(2.75rem,14vw,4.75rem)] leading-[1.05] font-[720] tracking-[-0.055em]" /></p>
+      <p className="mt-1">
+        USDC for {claim.title}. {!received && <strong className="font-semibold">{claim.locked ? "The sender is making this payment." : "Awaiting sender approval."}</strong>}
       </p>
+      </div>
       {claim.attention && open && <div className="mt-5"><Notice tone="problem">{claim.attention}</Notice></div>}
       <div aria-live="polite">{problem && <div className="mt-5"><Notice tone="problem">{problem}</Notice></div>}</div>
 
       {open && (
-        <ol className="mt-8 grid gap-10">
-          <li>
-            <h2 className="text-2xl">1. Choose a network</h2>
+        <ol className="mt-4 grid gap-4">
+          <li className="panel">
+            <h2 className="text-xl">1. Choose a network</h2>
             {!changing && claim.chain ? (
               <p className="mt-2 flex flex-wrap items-center gap-x-5">
                 <NetworkMark network={claim.chain} />
@@ -81,8 +83,8 @@ export function ClaimView({ initial, origin }: { initial: Claim; origin: string 
             )}
           </li>
           {claim.chain && !changing && (
-            <li>
-              <h2 className="text-2xl">2. Confirm your wallet</h2>
+            <li className="panel">
+              <h2 className="text-xl">2. Confirm your wallet</h2>
               {claim.walletVerified && claim.destination ? (
                 <div className="mt-2">
                   <p>Confirmed as yours:</p>
@@ -98,8 +100,8 @@ export function ClaimView({ initial, origin }: { initial: Claim; origin: string 
             </li>
           )}
           {claim.walletVerified && !changing && (
-            <li>
-              <h2 className="text-2xl">3. Agree to the amount</h2>
+            <li className="panel">
+              <h2 className="text-xl">3. Agree to the amount</h2>
               {claim.agreed ? (
                 <div className="mt-3">
                   <Notice tone="good">
@@ -116,7 +118,7 @@ export function ClaimView({ initial, origin }: { initial: Claim; origin: string 
       )}
 
       {!open && (
-        <section className="mt-8" aria-label="Payment progress">
+        <section className="panel mt-4" aria-label="Payment progress">
           <Ledger
             rows={[
               { label: "Network", value: <NetworkMark network={claim.chain} /> },
@@ -141,7 +143,7 @@ export function ClaimView({ initial, origin }: { initial: Claim; origin: string 
             {claim.attempt?.destinationTx && <TxLink chain="solana" hash={claim.attempt.destinationTx} environment={claim.environment} label="Solana transaction" />}
           </div>
           {received && claim.chain === "solana" && (
-            <div className="mt-6 border-t-[1.5px] border-rule pt-5">
+            <div className="mt-6 rounded-md bg-mist p-5">
               <h2 className="text-2xl">Put some on a virtual card?</h2>
               <p className="mt-2">It’s optional, and it’s a separate test in Vibed’s sandbox. It won’t use the test USDC you just received.</p>
               <Link href="/card" className="btn btn-primary mt-4">Open the card page</Link>
@@ -150,7 +152,7 @@ export function ClaimView({ initial, origin }: { initial: Claim; origin: string 
         </section>
       )}
 
-      <p className="mt-10 text-[0.9375rem] text-moss">
+      <p className="mt-6 text-[0.9375rem] text-moss">
         The sender sees your network, wallet address and amount. They don’t see your card or what you plan to do. Payments on Base and Solana are public, so
         anyone can look up addresses and amounts there.
       </p>
@@ -180,7 +182,7 @@ function NetworkForm({ costs, current, busy, onSave }: { costs: Costs | null; cu
             <label key={network} className="choice p-3! sm:p-4!">
               <span className="flex items-center gap-2.5">
                 <input type="radio" name="network" checked={choice === network} onChange={() => setChoice(network)} />
-                <span className="font-display text-xl font-semibold">{NETWORKS[network].label}</span>
+                <span className="text-lg font-[660]">{NETWORKS[network].label}</span>
               </span>
               <span className="figures mt-2 grid gap-0.5 text-[0.9375rem] leading-snug">
                 {lines[network].map((line, i) => <span key={line} className={i === 0 ? "font-semibold" : "text-moss"}>{line}</span>)}
@@ -237,7 +239,7 @@ function WalletStep({ chain, id, origin, busy, run }: { chain: "base" | "solana"
         </div>
       )}
       {options.length === 0 && (
-        <div className="mt-4 grid gap-3 border-l-[3px] border-ink pl-4">
+        <div className="mt-4 grid gap-3 rounded-md bg-mist p-4">
           <p className="font-semibold">No {NETWORKS[chain].label} wallet was found in this browser</p>
           {chain === "solana" ? (
             <>

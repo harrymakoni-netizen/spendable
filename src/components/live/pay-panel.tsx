@@ -111,7 +111,7 @@ export function PayPanel({ payday, refresh }: { payday: LeadPayday; refresh: (fo
 
   if (payday.people.every((p) => p.status === "received")) {
     return (
-      <section aria-labelledby="pay">
+      <section aria-labelledby="pay" className="panel">
         <h2 id="pay" className="text-2xl">Everyone has been paid</h2>
         <p className="mt-2">Every payment was checked on its network.</p>
       </section>
@@ -120,7 +120,7 @@ export function PayPanel({ payday, refresh }: { payday: LeadPayday; refresh: (fo
 
   const moving = locked.length - payable.length - unsure.length;
   return (
-    <section aria-labelledby="pay">
+    <section aria-labelledby="pay" className="panel">
       <h2 id="pay" className="text-2xl">Pay</h2>
 
       {moving > 0 && payable.length === 0 && unsure.length === 0 && ready.length === 0 && (
@@ -170,9 +170,9 @@ export function PayPanel({ payday, refresh }: { payday: LeadPayday; refresh: (fo
           ) : null}
 
           {connected && !prepared && (
-            <ul className="mt-5 border-t-[1.5px] border-ink">
+            <ul className="mt-5 rows">
               {payable.map((row) => (
-                <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-rule py-3">
+                <li key={row.id} className="flex flex-wrap items-center justify-between gap-3  py-3">
                   <span><span className="font-semibold">{row.name}</span> <Usdc micro={BigInt(row.gross)} /></span>
                   <button type="button" className="btn btn-secondary btn-small" disabled={busy !== null || (row.chain === "solana" && approval?.needed)} onClick={() => void prepare(row)}>
                     {busy === row.id ? "Preparing" : row.attempt?.state === "failed" || row.attempt?.state === "rejected" ? `Try ${row.name} again` : `Pay ${row.name}`}
@@ -252,9 +252,9 @@ function ReviewList({ review, busy, onConfirm, onCancel }: { review: Review; bus
       <p>Check every line. You’ll confirm these details first, then sign each payment.</p>
       {review.items.map((item) =>
         item.ready ? (
-          <div key={item.allocationId}>
-            <div className="flex items-baseline justify-between gap-4 pb-1">
-              <h3 className="text-xl">{item.name}</h3>
+          <div key={item.allocationId} className="rounded-md bg-mist p-4 text-[0.9375rem]">
+            <div className="flex items-baseline justify-between gap-4 pb-2">
+              <h3 className="text-lg">{item.name}</h3>
               <NetworkMark network={item.chain} />
             </div>
             <Ledger

@@ -68,7 +68,7 @@ export function CardView({ initial }: { initial: Data }) {
   }
 
   return (
-    <div className="pt-6">
+    <div className="pt-5">
       <Notice>
         <strong className="font-semibold">{data.environment === "local_stack" ? "Local stand-in for the Vibed sandbox." : "Vibed sandbox."}</strong> Nothing here uses the USDC you received, on any network. Card payments are simulated{data.environment === "local_stack" ? " on this computer" : " by Vibed"}.
       </Notice>
@@ -79,11 +79,11 @@ export function CardView({ initial }: { initial: Data }) {
         {!data.configured && <Notice tone="problem">The Vibed sandbox key isn’t set up on this server, so cards can’t be ordered yet.</Notice>}
       </div>
 
-      <div className="mt-6 grid gap-x-14 gap-y-10 lg:grid-cols-2">
-        <section aria-label={card ? "Card" : "About the card"}>
+      <div className="mt-6 grid items-start gap-5 lg:grid-cols-2">
+        <section aria-label={card ? "Card" : "About the card"} className="panel">
           {card ? (
             <>
-              <VirtualCard balance={card.balanceCents === null ? null : BigInt(card.balanceCents)} last4={card.last4} frozen={card.frozen} label="Online virtual card" />
+              <VirtualCard balance={card.balanceCents === null ? null : BigInt(card.balanceCents)} last4={card.last4} frozen={card.frozen} label="Virtual card" />
               {card.activationPending && (
                 <div className="mt-4"><Notice>
                   <p>Vibed is still activating this card.</p>
@@ -103,9 +103,9 @@ export function CardView({ initial }: { initial: Data }) {
               ) : data.transactions.length === 0 ? (
                 <p className="mt-2 text-moss">No purchases yet.</p>
               ) : (
-                <ul className="mt-2 border-t-[1.5px] border-ink">
+                <ul className="mt-2 rows">
                   {data.transactions.map((t) => (
-                    <li key={t.id} className="flex justify-between gap-4 border-b border-rule py-2.5">
+                    <li key={t.id} className="flex justify-between gap-4  py-2.5">
                       <span>{t.description}{t.status === "declined" && <span className="block text-[0.9375rem] text-brick">Declined{t.declineReason ? `: ${t.declineReason}` : ""}</span>}</span>
                       <Usd cents={BigInt(t.amountCents)} className={t.status === "declined" ? "line-through" : ""} />
                     </li>
@@ -122,15 +122,15 @@ export function CardView({ initial }: { initial: Data }) {
           )}
         </section>
 
-        <section aria-labelledby="add">
+        <section aria-labelledby="add" className="panel">
           <h2 id="add" className="text-2xl">{card ? "Add money" : "Order and load"}</h2>
           {open ? (
             <div className="mt-3">
               <Ledger
                 rows={[
                   { label: "Goes on the card", value: <Usd cents={BigInt(open.creditCents)} /> },
-                  { label: open.payAmountMicro ? "Exact amount to pay" : "Estimated total", value: <Usdc micro={open.payAmountMicro ? BigInt(open.payAmountMicro) : centsToMicro(BigInt(open.estimatedTotalCents))} />, strong: true },
                   ...(open.expiresAt ? [{ label: "Expires", value: new Date(open.expiresAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) }] : []),
+                  { label: open.payAmountMicro ? "Exact amount to pay" : "Estimated total", value: <Usdc micro={open.payAmountMicro ? BigInt(open.payAmountMicro) : centsToMicro(BigInt(open.estimatedTotalCents))} />, strong: true },
                 ]}
               />
               <p className="mt-3" role="status">{ORDER_TEXT[open.status]}</p>
@@ -166,9 +166,9 @@ export function CardView({ initial }: { initial: Data }) {
           {data.orders.some((o) => !OPEN.has(o.status)) && (
             <>
               <h2 className="mt-9 text-xl">Past loads</h2>
-              <ul className="mt-2 border-t-[1.5px] border-ink">
+              <ul className="mt-2 rows">
                 {data.orders.filter((o) => !OPEN.has(o.status)).map((o) => (
-                  <li key={o.id} className="border-b border-rule py-3">
+                  <li key={o.id} className="py-3">
                     <p className="flex justify-between gap-4"><span>{o.purpose === "card" ? "New card" : "Added to card"}</span><Usd cents={BigInt(o.creditCents)} /></p>
                     <p className="text-[0.9375rem] text-moss">
                       {ORDER_TEXT[o.status]}

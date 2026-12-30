@@ -22,5 +22,5 @@ export default async function PaydayPage({ params }: { params: Promise<{ id: str
     throw error;
   });
   if (!payday) notFound();
-  return <Page><PaydayView initial={payday} /></Page>;
+  return <Page app><PaydayView initial={payday} /></Page>;
 }

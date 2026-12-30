@@ -6,7 +6,7 @@ import { formatUsdc, parsePositiveUsdc, sum } from "@/domain/money";
 import { checkFixedSplit, findDuplicateEmails, formatBps, MAX_RECIPIENTS, parsePercent, splitByBps } from "@/domain/split";
 import { api, messageOf } from "@/lib/api";
 import { connectEvm, useEvmWallets } from "@/lib/evm-wallet";
-import { PayStrip } from "../pay-strip";
+import { PayBar } from "../pay-bar";
 import { Notice } from "../ui";
 
 type Row = { key: number; name: string; email: string; value: string };
@@ -52,7 +52,7 @@ export function NewPayday({ templates }: { templates: Template[] }) {
   }
 
   return (
-    <form className="grid gap-9" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+    <form className="panel grid gap-9" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
       {templates.length > 0 && (
         <div>
           <label htmlFor="template" className="font-medium">Start from a saved split</label>
@@ -99,7 +99,7 @@ export function NewPayday({ templates }: { templates: Template[] }) {
       </div>
 
       <fieldset>
-        <legend className="font-display text-2xl font-semibold">Who gets what</legend>
+        <legend className="text-2xl font-[700] tracking-[-0.03em]">Who gets what</legend>
         <div className="mt-2 flex flex-wrap gap-x-6">
           {([["percent", "Split by percentage"], ["fixed", "Set exact amounts"]] as const).map(([value, label]) => (
             <label key={value} className="flex min-h-11 items-center gap-2">
@@ -108,9 +108,9 @@ export function NewPayday({ templates }: { templates: Template[] }) {
             </label>
           ))}
         </div>
-        <ol className="mt-3 border-t-[1.5px] border-ink">
+        <ol className="mt-3 rows">
           {rows.map((row, i) => (
-            <li key={row.key} className="grid grid-cols-[1fr_7rem] gap-3 border-b border-rule py-4 sm:grid-cols-[1fr_1.4fr_7rem_auto] sm:items-end">
+            <li key={row.key} className="grid grid-cols-[1fr_7rem] gap-3  py-4 sm:grid-cols-[1fr_1.4fr_7rem_auto] sm:items-end">
               <div>
                 <label htmlFor={`name-${row.key}`} className="font-medium">Name</label>
                 <input id={`name-${row.key}`} className="field mt-1" required maxLength={60} autoComplete="off" value={row.name} onChange={(e) => change(row.key, { name: e.target.value })} />
@@ -137,7 +137,7 @@ export function NewPayday({ templates }: { templates: Template[] }) {
       <div aria-live="polite">
         {plan.state === "ready" ? (
           <>
-            <PayStrip label="How the total is split" stubs={rows.map((r, i) => ({ id: String(r.key), name: r.name || `Person ${i + 1}`, gross: plan.amounts[i]!, network: null, note: mode === "percent" ? `${r.value}%` : " " }))} />
+            <PayBar label="How the total is split" slices={rows.map((r, i) => ({ id: String(r.key), name: r.name || `Person ${i + 1}`, gross: plan.amounts[i]!, network: null }))} />
             <p className="mt-3">Everything is allocated.</p>
           </>
         ) : (

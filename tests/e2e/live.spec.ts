@@ -165,7 +165,7 @@ test("Maya sees her receipt and loads a sandbox card the lead can’t see", asyn
   await expect(maya.getByText("more than the payment you received", { exact: false })).toBeVisible();
   await maya.getByLabel("Amount for the card, in dollars").fill("100");
   await maya.getByRole("button", { name: "Get the exact price" }).click();
-  await expect(maya.getByText("113.95USDC")).toBeVisible();
+  await expect(maya.getByText("113.95 USDC")).toBeVisible();
   await inspect(maya, "live-9-order");
   await maya.getByRole("button", { name: "Simulate paying this order" }).click();
   await expect(maya.getByText("$100.00").first()).toBeVisible();

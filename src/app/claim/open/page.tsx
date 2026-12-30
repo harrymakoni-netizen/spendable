@@ -23,8 +23,8 @@ export default async function OpenClaim({ searchParams }: { searchParams: Promis
   if (!person) {
     const hint = inviteId ? await inviteHint(inviteId) : null;
     return (
-      <Page narrow>
-        <div className="grid gap-5 pt-10">
+      <Page narrow app>
+        <div className="panel mt-8 grid gap-5">
           <h1 className="text-[clamp(1.9rem,6vw,2.8rem)]">Check it’s you</h1>
           <SignIn intro="Sign in with the email address your invitation was sent to. We’ll email you a code." emailHint={hint?.emailHint} local={env().AUTH_PROVIDER === "local"} />
         </div>
@@ -38,20 +38,20 @@ export default async function OpenClaim({ searchParams }: { searchParams: Promis
       throw error;
     });
     if (!claim) redirect("/claim/open");
-    return <Page narrow><ClaimView initial={claim} origin={new URL(env().APP_ORIGIN).origin} /><div className="mt-4"><SignOut email={person.email} /></div></Page>;
+    return <Page narrow app><ClaimView initial={claim} origin={new URL(env().APP_ORIGIN).origin} /><div className="mt-4"><SignOut email={person.email} /></div></Page>;
   }
 
   const claims = await listClaims(person);
   const unclaimed = inviteId !== null && (await needsClaiming(inviteId, person));
   return (
-    <Page narrow>
-      <div className="grid gap-6 pt-10">
+    <Page narrow app>
+      <div className="panel mt-8 grid gap-6">
         <h1 className="text-[clamp(1.9rem,6vw,2.8rem)]">Your payments</h1>
         {unclaimed && <BindInvite email={person.email} />}
         {claims.length > 0 ? (
-          <ul className="border-t-[1.5px] border-ink">
+          <ul className="rows">
             {claims.map((c) => (
-              <li key={c.id} className="border-b border-rule">
+              <li key={c.id} className="">
                 <Link href={`/claim/open?payment=${c.id}`} className="flex min-h-14 items-center justify-between gap-4">
                   <Usdc micro={BigInt(c.gross)} className="text-xl" /><span className="link">{c.received ? "Received" : "Open"}</span>
                 </Link>

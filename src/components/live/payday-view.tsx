@@ -6,7 +6,7 @@ import { formatUsdc, microToDecimal } from "@/domain/money";
 import { progressText, STATUS_LABEL } from "@/domain/status";
 import { api, messageOf, shorten } from "@/lib/api";
 import type { LeadPayday, LeadRow } from "@/server/paydays";
-import { PayStrip } from "../pay-strip";
+import { PayBar } from "../pay-bar";
 import { NetworkMark, Notice, Usdc } from "../ui";
 import { EnvironmentNote, TxLink } from "./bits";
 import { PayPanel } from "./pay-panel";
@@ -58,16 +58,16 @@ export function PaydayView({ initial }: { initial: LeadPayday }) {
     });
 
   return (
-    <div className="pt-8">
+    <div className="pt-6">
       <EnvironmentNote environment={payday.environment} />
       <div className="mt-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
         <h1 className="text-[clamp(1.9rem,5vw,3rem)]">{payday.title}</h1>
-        <p><Usdc micro={BigInt(payday.total)} className="text-2xl" /> <span className="text-moss">from {shorten(payday.source)}</span></p>
+        <p><Usdc micro={BigInt(payday.total)} className="text-3xl font-[700] tracking-[-0.045em]" /> <span className="ml-1 inline-block text-moss">from {shorten(payday.source)}</span></p>
       </div>
-      <div className="mt-5 pb-3">
-        <PayStrip
+      <div className="mt-5">
+        <PayBar
           label="How this payday is split"
-          stubs={payday.people.map((p) => ({ id: p.id, name: p.name, gross: BigInt(p.gross), network: p.chain, torn: p.status === "received", note: p.status === "received" ? "Received" : undefined }))}
+          slices={payday.people.map((p) => ({ id: p.id, name: p.name, gross: BigInt(p.gross), network: p.chain, paid: p.status === "received" }))}
         />
       </div>
 
@@ -76,15 +76,15 @@ export function PaydayView({ initial }: { initial: LeadPayday }) {
         {problem && <Notice tone="problem">{problem}</Notice>}
       </div>
 
-      <div className="mt-6 grid gap-x-14 gap-y-12 lg:grid-cols-[1.2fr_1fr]">
-        <section aria-labelledby="people">
+      <div className="mt-5 grid items-start gap-5 lg:grid-cols-[1.25fr_1fr]">
+        <section aria-labelledby="people" className="panel">
           <h2 id="people" className="text-2xl">People</h2>
-          <ul className="mt-3 border-t-[1.5px] border-ink">
+          <ul className="mt-3 rows">
             {payday.people.map((row) => (
-              <li key={row.id} className="border-b border-rule py-4" data-testid={`person-${row.name}`}>
+              <li key={row.id} className="py-4" data-testid={`person-${row.name}`}>
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-                  <h3 className="font-sans! text-lg font-semibold">{row.name}</h3>
-                  <Usdc micro={BigInt(row.gross)} className="text-xl" />
+                  <h3 className="text-lg tracking-[-0.02em]!">{row.name}</h3>
+                  <Usdc micro={BigInt(row.gross)} className="text-lg font-[640]" />
                 </div>
                 <p className={`font-medium ${row.status === "needs_attention" ? "text-brick" : ""}`}>{STATUS_LABEL[row.status]}</p>
                 {row.attention && <p className="text-[0.9375rem]">{row.attention}</p>}
@@ -135,9 +135,9 @@ export function PaydayView({ initial }: { initial: LeadPayday }) {
           })} />
         </section>
 
-        <div className="grid content-start gap-10">
+        <div className="grid gap-5 lg:sticky lg:top-5">
           <PayPanel payday={payday} refresh={check} />
-          <section aria-labelledby="keep" className="border-t-[1.5px] border-rule pt-5">
+          <section aria-labelledby="keep" className="panel">
             <h2 id="keep" className="text-xl">Keep or remove</h2>
             <div className="mt-2 grid justify-items-start">
               <button type="button" className="link min-h-11" disabled={busy !== null} onClick={() => void run("template", async () => { await api(`paydays/${payday.id}/template`, { body: { name: payday.title } }); return "Saved the names and percentages for next time."; })}>
@@ -179,7 +179,7 @@ function EditAmounts({ payday, disabled, onSave }: { payday: LeadPayday; disable
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(open.map((p) => [p.id, microToDecimal(BigInt(p.gross)).replace(/\.?0+$/, "")])));
   if (open.length < 2) return null;
   return (
-    <details className="border-b-[1.5px] border-rule">
+    <details className="mt-3 rounded-md bg-mist px-4">
       <summary className="min-h-12 content-center font-semibold">Change amounts</summary>
       <form className="grid gap-3 pb-5" onSubmit={(e) => { e.preventDefault(); void onSave(values); }}>
         <p className="text-[0.9375rem] text-moss">The total has to stay {formatUsdc(BigInt(payday.total))} USDC. Anyone whose amount changes has to agree again.</p>

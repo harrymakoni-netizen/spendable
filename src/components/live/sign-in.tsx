@@ -71,7 +71,7 @@ export function SignIn({ intro, emailHint, local }: { intro: string; emailHint?:
 export function SignOut({ email }: { email: string }) {
   const router = useRouter();
   return (
-    <p className="text-[0.9375rem] text-moss">
+    <p className="text-[0.9375rem] wrap-anywhere text-moss">
       Signed in as {email}.{" "}
       <button type="button" className="link min-h-11" onClick={() => void api("auth/signout").finally(() => router.refresh())}>Sign out</button>
     </p>

@@ -13,28 +13,22 @@ export const PURCHASE_CENTS = 1_250n;
 
 export type PersonId = "tari" | "maya" | "leo";
 export type Leg = "waiting" | "sending" | "failed" | "received";
-export type Step = "choose" | "approve" | "receipt" | "card" | "result";
-export const STEPS: { id: Step; label: string }[] = [
-  { id: "choose", label: "Choose" },
-  { id: "approve", label: "Approve" },
-  { id: "receipt", label: "Receipt" },
-  { id: "card", label: "Card" },
-  { id: "result", label: "Result" },
-];
 
 export type DemoPerson = { id: PersonId; name: string; work: string; bps: number; network: Network | null; leg: Leg };
 export type CardEvent = { kind: "load" | "purchase" | "declined" | "frozen" | "unfrozen"; cents: string; text: string };
 
 export type DemoState = {
-  version: 3;
+  version: 4;
   round: number;
-  step: Step;
+  /** Maya has sent her choice to the lead. Until then nobody can pay her. */
+  mayaReady: boolean;
   people: DemoPerson[];
   /** Cents Maya plans to put on a card this payday, or null for no card. */
   cardPlan: string | null;
   card: { balanceCents: string; frozen: boolean; events: CardEvent[] } | null;
   /** The load made this payday, once confirmed. */
   funded: { creditCents: string; issueCents: string; loadFeeCents: string } | null;
+  cardSkipped: boolean;
   failLeoOnce: boolean;
 };
 
@@ -42,9 +36,9 @@ export const DEFAULT_SPLIT: Record<PersonId, number> = { tari: 5000, maya: 3000,
 
 export function initialDemo(split: Record<PersonId, number> = DEFAULT_SPLIT): DemoState {
   return {
-    version: 3,
+    version: 4,
     round: 1,
-    step: "choose",
+    mayaReady: false,
     people: [
       { id: "tari", name: "Tari", work: "development", bps: split.tari, network: "solana", leg: "waiting" },
       { id: "maya", name: "Maya", work: "design", bps: split.maya, network: null, leg: "waiting" },
@@ -53,6 +47,7 @@ export function initialDemo(split: Record<PersonId, number> = DEFAULT_SPLIT): De
     cardPlan: null,
     card: null,
     funded: null,
+    cardSkipped: false,
     failLeoOnce: false,
   };
 }
@@ -60,7 +55,9 @@ export function initialDemo(split: Record<PersonId, number> = DEFAULT_SPLIT): De
 export type DemoAction =
   | { type: "choose"; person: PersonId; network: Network }
   | { type: "planCard"; cents: bigint | null }
-  | { type: "go"; step: Step }
+  | { type: "saveChoice" }
+  | { type: "reopenChoice" }
+  | { type: "skipCard" }
   | { type: "failLeo"; on: boolean }
   | { type: "approve"; person: PersonId }
   | { type: "settle"; person: PersonId }
@@ -107,7 +104,7 @@ export function demoReducer(state: DemoState, action: DemoAction): DemoState {
     case "choose": {
       const person = personIn(state, action.person);
       // Once a payment has been approved its destination is fixed, as in a real payday.
-      if (person.leg !== "waiting") return state;
+      if (person.leg !== "waiting" || (action.person === "maya" && state.mayaReady)) return state;
       return {
         ...state,
         people: patch(action.person, { network: action.network }),
@@ -115,14 +112,19 @@ export function demoReducer(state: DemoState, action: DemoAction): DemoState {
       };
     }
     case "planCard":
-      return state.funded ? state : { ...state, cardPlan: action.cents === null ? null : action.cents.toString() };
-    case "go":
-      return canReach(state, action.step) ? { ...state, step: action.step } : state;
+      return state.funded ? state : { ...state, cardSkipped: false, cardPlan: action.cents === null ? null : action.cents.toString() };
+    case "saveChoice": {
+      const { network } = personIn(state, "maya");
+      return network ? { ...state, mayaReady: true } : state;
+    }
+    case "reopenChoice":
+      return personIn(state, "maya").leg === "waiting" ? { ...state, mayaReady: false } : state;
+    case "skipCard":
+      return state.funded ? state : { ...state, cardPlan: null, cardSkipped: true };
     case "failLeo":
       return { ...state, failLeoOnce: action.on };
     case "approve": {
-      const person = personIn(state, action.person);
-      if (!person.network || person.leg === "sending" || person.leg === "received") return state;
+      if (!canPay(state, action.person)) return state;
       return { ...state, people: patch(action.person, { leg: "sending" }) };
     }
     case "settle": {
@@ -183,15 +185,10 @@ export function demoReducer(state: DemoState, action: DemoAction): DemoState {
   }
 }
 
-export function canReach(state: DemoState, step: Step): boolean {
-  switch (step) {
-    case "choose":
-      return true;
-    case "approve":
-      return personIn(state, "maya").network !== null;
-    default:
-      return allReceived(state);
-  }
+/** People can be paid as soon as they’re ready. Nobody has to wait for Maya. */
+export function canPay(state: DemoState, id: PersonId): boolean {
+  const person = personIn(state, id);
+  return person.network !== null && (id !== "maya" || state.mayaReady) && (person.leg === "waiting" || person.leg === "failed");
 }
 
 export type DemoSummary = {
@@ -225,7 +222,7 @@ export function restoreDemo(text: string | null): DemoState | null {
   if (!text) return null;
   try {
     const value = JSON.parse(text) as DemoState;
-    if (value.version !== 3 || value.people?.length !== 3 || !STEPS.some((s) => s.id === value.step)) return null;
+    if (value.version !== 4 || value.people?.length !== 3) return null;
     grossAmounts(value);
     if (value.cardPlan !== null) BigInt(value.cardPlan);
     if (value.card) BigInt(value.card.balanceCents);

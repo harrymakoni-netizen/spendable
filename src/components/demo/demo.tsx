@@ -1,26 +1,29 @@
 "use client";
 
-import { useEffect, useReducer, useRef } from "react";
-import {
-  allReceived, canReach, demoReducer, grossAmounts, initialDemo, netFor, personIn, restoreDemo, STEPS, type DemoAction, type DemoState,
-} from "@/domain/demo";
-import { formatUsdc } from "@/domain/money";
-import { PayStrip } from "../pay-strip";
-import { ApproveStep } from "./approve-step";
-import { CardStep } from "./card-step";
-import { ChooseStep } from "./choose-step";
-import { ReceiptStep, ResultStep } from "./result-steps";
+import { useEffect, useReducer, useRef, useState } from "react";
+import { allReceived, demoReducer, initialDemo, personIn, restoreDemo, type DemoAction, type DemoState } from "@/domain/demo";
+import { LeadScreen } from "./lead-screen";
+import { MayaPhone } from "./maya-phone";
 
 const KEY = "spendable-example";
-
 type Action = DemoAction | { type: "restore"; state: DemoState };
 const reducer = (state: DemoState, action: Action) => (action.type === "restore" ? action.state : demoReducer(state, action));
 
-export type StepProps = { state: DemoState; dispatch: (action: DemoAction) => void };
+export type ScreenProps = {
+  state: DemoState;
+  dispatch: (action: DemoAction) => void;
+  /** Keeps form names apart when a screen appears more than once on a page. */
+  id: string;
+  /** Phones show one screen at a time, so each side can hand over to the other. */
+  onSwitch?: () => void;
+};
+
+type Side = "maya" | "lead";
 
 export function Demo() {
   const [state, dispatch] = useReducer(reducer, undefined, () => initialDemo());
-  const heading = useRef<HTMLDivElement>(null);
+  const [side, setSide] = useState<Side>("maya");
+  const [seen, setSeen] = useState({ maya: "", lead: "" });
   const loaded = useRef(false);
 
   // Saved per tab only. Storage can be blocked, so every access is optional.
@@ -39,92 +42,57 @@ export function Demo() {
     } catch {}
   }, [state]);
 
-  // Each simulated approval settles on its own clock.
   const sending = state.people.filter((p) => p.leg === "sending").map((p) => p.id).join(",");
   useEffect(() => {
     if (!sending) return;
-    const timers = sending.split(",").map((id, i) =>
-      setTimeout(() => dispatch({ type: "settle", person: id as "tari" | "maya" | "leo" }), 550 + i * 350),
-    );
+    const timers = sending.split(",").map((id, i) => setTimeout(() => dispatch({ type: "settle", person: id as "tari" | "maya" | "leo" }), 700 + i * 380));
     return () => timers.forEach(clearTimeout);
   }, [sending]);
 
-  const step = `${state.round}:${state.step}`;
-  const lastStep = useRef(step);
-  useEffect(() => {
-    if (lastStep.current === step) return;
-    lastStep.current = step;
-    heading.current?.focus({ preventScroll: true });
+  // What each side would want to know about. The tab gets a dot until it’s been looked at.
+  const news = { maya: `${state.round}${personIn(state, "maya").leg === "received"}`, lead: `${state.round}${state.mayaReady}` };
+  const show = (next: Side) => {
+    setSeen((now) => ({ ...now, [side]: news[side], [next]: news[next] }));
+    setSide(next);
     window.scrollTo({ top: 0 });
-  }, [step]);
-
-  const gross = grossAmounts(state);
-  const at = STEPS.findIndex((s) => s.id === state.step);
-  const Step = { choose: ChooseStep, approve: ApproveStep, receipt: ReceiptStep, card: CardStep, result: ResultStep }[state.step];
+  };
+  const unread = (which: Side) =>
+    which !== side && seen[which] !== news[which] && (which === "maya" ? personIn(state, "maya").leg === "received" && !state.funded : state.mayaReady && !allReceived(state));
 
   return (
-    <div className="pt-5 sm:pt-8">
-      <div className="flex items-center justify-between gap-x-5">
-        <p className="text-[0.9375rem] leading-snug">
-          <strong className="font-semibold">Example payday.</strong> <span className="text-moss">Everything is simulated. No money moves.</span>
+    <div className="mx-auto max-w-[84rem] lg:px-8 lg:pt-3 lg:pb-16">
+      <div className="flex items-center justify-between gap-4 px-4 py-2 text-[0.9375rem] sm:px-8 lg:px-0">
+        <p>
+          <strong>Example only.</strong> <span className="text-moss">No real money moves.</span>
         </p>
-        <button type="button" className="link min-h-11 shrink-0" onClick={() => dispatch({ type: "reset" })}>Reset example</button>
+        <button type="button" className="link min-h-11 shrink-0" onClick={() => { dispatch({ type: "reset" }); show("maya"); }}>Start over</button>
       </div>
 
-      <nav aria-label="Progress" className="mt-2">
-        <ol className="flex border-b-[1.5px] border-ink">
-          {STEPS.map((s, i) => {
-            const reachable = canReach(state, s.id);
-            return (
-              <li key={s.id} className="flex-1">
-                <button
-                  type="button"
-                  disabled={!reachable}
-                  aria-current={s.id === state.step ? "step" : undefined}
-                  onClick={() => dispatch({ type: "go", step: s.id })}
-                  className={`min-h-11 w-full px-0.5 text-[0.9375rem] sm:text-base ${
-                    s.id === state.step ? "bg-ink font-semibold text-paper" : i < at || reachable ? "font-medium" : "text-moss"
-                  }`}
-                >
-                  {s.label}
-                </button>
-              </li>
-            );
-          })}
-        </ol>
+      <div className="grid items-start gap-8 lg:grid-cols-[24.5rem_minmax(0,1fr)] lg:gap-10">
+        <section aria-label="Maya’s phone" className={side === "maya" ? "" : "hidden lg:block"}>
+          <h2 className="mb-3 hidden text-lg lg:block">Maya’s phone</h2>
+          <MayaPhone state={state} dispatch={dispatch} id="demo" onSwitch={() => show("lead")} />
+        </section>
+        <section aria-label="Your screen" className={side === "lead" ? "" : "hidden lg:block"}>
+          <h2 className="mb-3 hidden text-lg lg:block">Your screen, as the team lead</h2>
+          <LeadScreen state={state} dispatch={dispatch} id="demo" onSwitch={() => show("maya")} />
+        </section>
+      </div>
+
+      <nav aria-label="Switch screen" className="sticky bottom-0 z-10 grid grid-cols-2 gap-2 border-t border-rule bg-white p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden">
+        {([["maya", "Maya’s phone"], ["lead", "Your screen"]] as const).map(([which, label]) => (
+          <button
+            key={which}
+            type="button"
+            aria-pressed={side === which}
+            onClick={() => show(which)}
+            className={`min-h-12 rounded-md font-[600] ${side === which ? "bg-ink text-white" : "bg-mist"}`}
+          >
+            {label}
+            {unread(which) && <><span aria-hidden="true" className="ml-2 inline-block size-2.5 rounded-full bg-lime ring-2 ring-ink" /><span className="sr-only">, something new</span></>}
+          </button>
+        ))}
       </nav>
-
-      <div className="mt-7 grid gap-x-14 gap-y-10 lg:grid-cols-[1.35fr_1fr]">
-        <div ref={heading} tabIndex={-1} className="min-w-0 outline-none">
-          <Step state={state} dispatch={dispatch} />
-        </div>
-        <aside aria-label="This payday" className={`min-w-0 lg:order-none lg:sticky lg:top-8 lg:block lg:self-start ${state.step === "approve" ? "order-first" : "hidden"}`}>
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="text-xl">Website redesign</h2>
-            <p className="text-moss">{state.round > 1 ? `Payday ${state.round}` : "1,200 USDC on Base"}</p>
-          </div>
-          <div className="mt-3 pb-3">
-            <PayStrip
-              label="How this payday is split"
-              stubs={state.people.map((p) => ({
-                id: p.id,
-                name: p.name,
-                gross: gross[p.id],
-                network: p.network,
-                torn: p.leg === "received",
-                note: p.leg === "sending" ? "Sending" : p.leg === "failed" ? "Failed" : p.leg === "received" ? "Received" : undefined,
-              }))}
-            />
-          </div>
-          <p className="mt-3 text-[0.9375rem] text-moss" aria-live="polite">
-            {allReceived(state)
-              ? `Everyone has been paid. ${state.people.map((p) => `${p.name} received ${formatUsdc(netFor(state, p.id))}`).join(", ")}.`
-              : personIn(state, "maya").network
-                ? "Each stub is its own payment. It tears off once that person has been paid."
-                : "Tari chose Solana and Leo chose Base. Maya hasn’t decided yet."}
-          </p>
-        </aside>
-      </div>
     </div>
   );
 }
