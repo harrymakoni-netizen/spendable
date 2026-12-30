@@ -1,0 +1,68 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { DemoOnly } from "@/components/live/bits";
+import { ClaimView } from "@/components/live/claim-view";
+import { BindInvite } from "@/components/live/open-invite";
+import { SignIn, SignOut } from "@/components/live/sign-in";
+import { Page, Usdc } from "@/components/ui";
+import { env, isIntegration } from "@/config/env";
+import { getClaim, inviteHint, listClaims, needsClaiming } from "@/server/claims";
+import { AppError } from "@/server/errors";
+import { currentInviteId, currentPerson } from "@/server/session";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Your payment", robots: { index: false, follow: false }, referrer: "no-referrer" };
+
+export default async function OpenClaim({ searchParams }: { searchParams: Promise<{ payment?: string }> }) {
+  if (!isIntegration()) return <Page narrow><DemoOnly what="Claiming a payment" /></Page>;
+  const { payment } = await searchParams;
+  const person = await currentPerson();
+  const inviteId = await currentInviteId();
+
+  if (!person) {
+    const hint = inviteId ? await inviteHint(inviteId) : null;
+    return (
+      <Page narrow>
+        <div className="grid gap-5 pt-10">
+          <h1 className="text-[clamp(1.9rem,6vw,2.8rem)]">Check it’s you</h1>
+          <SignIn intro="Sign in with the email address your invitation was sent to. We’ll email you a code." emailHint={hint?.emailHint} local={env().AUTH_PROVIDER === "local"} />
+        </div>
+      </Page>
+    );
+  }
+
+  if (payment && /^[0-9a-f-]{36}$/i.test(payment)) {
+    const claim = await getClaim(person, payment).catch((error: unknown) => {
+      if (error instanceof AppError && error.status === 404) return null;
+      throw error;
+    });
+    if (!claim) redirect("/claim/open");
+    return <Page narrow><ClaimView initial={claim} origin={new URL(env().APP_ORIGIN).origin} /><div className="mt-4"><SignOut email={person.email} /></div></Page>;
+  }
+
+  const claims = await listClaims(person);
+  const unclaimed = inviteId !== null && (await needsClaiming(inviteId, person));
+  return (
+    <Page narrow>
+      <div className="grid gap-6 pt-10">
+        <h1 className="text-[clamp(1.9rem,6vw,2.8rem)]">Your payments</h1>
+        {unclaimed && <BindInvite email={person.email} />}
+        {claims.length > 0 ? (
+          <ul className="border-t-[1.5px] border-ink">
+            {claims.map((c) => (
+              <li key={c.id} className="border-b border-rule">
+                <Link href={`/claim/open?payment=${c.id}`} className="flex min-h-14 items-center justify-between gap-4">
+                  <Usdc micro={BigInt(c.gross)} className="text-xl" /><span className="link">{c.received ? "Received" : "Open"}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          !unclaimed && <p>You don’t have any payments yet. Open the private link the sender gave you.</p>
+        )}
+        <SignOut email={person.email} />
+      </div>
+    </Page>
+  );
+}
