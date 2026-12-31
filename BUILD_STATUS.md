@@ -16,7 +16,7 @@ Updated 31 December 2026. Submission closes 7 January 2027, end of day UTC.
 | Part | Verdict |
 |---|---|
 | Demo | **Released** 31 December |
-| Pilot | Code complete, **not connected**. The database exists and is empty. The site has no database settings, keys or test funds yet |
+| Pilot | **Switched on** 31 December, test networks only. The live site reaches its database. Sign-in, a real test payment and cards are still unverified |
 | Submission | Not competitive until a real person can use it. The rules ask for a live product, "not a demo" |
 
 ## Evidence
@@ -34,7 +34,7 @@ Updated 31 December 2026. Submission closes 7 January 2027, end of day UTC.
 | Live demo at https://spendable-ten.vercel.app | live, simulated numbers | The version before the review, played signed out on 31 December: choice, fee raised to 2.00 and put back, all three paid, 1,198.00 received. `/impact` and `/verify` say "Pilot not connected" |
 | Base Sepolia control payment, Base to Solana devnet, manual delivery | unverified | `docs/TESTNET_RUNBOOK.md` |
 | Vibed sandbox order, readback, freeze, webhook from Vibed | unverified | `docs/INTEGRATIONS.md`, "Prove it" |
-| Hosted database | created, not connected to the site | Supabase project with all four migrations, matching the tested copy. No people in it |
+| Hosted database | connected | `/api/health` on the live site says `payouts: true`, which needs the database to answer at the right version. One staff tester |
 | Supabase sign-in | unverified | `docs/PILOT_SETUP.md` |
 | MetaMask, Phantom, Solflare | unverified | Only injected test wallets have been used |
 
@@ -58,7 +58,7 @@ Updated 31 December 2026. Submission closes 7 January 2027, end of day UTC.
 
 **Prompt 7, release.** Three journeys: the anonymous demo passes. The mixed-network payout and the sandbox card order pass on local stand-ins and stop at the real services.
 
-**Review against both original briefs.** Everything was read against `SPENDABLE_CLAUDE_CODE.md` and `Spendable_Claude_Improvements.md`. Live since 31 December: the new version is serving, still in example mode, with payouts and cards off. It has not been played through by hand on the live address.
+**Review against both original briefs.** Everything was read against `SPENDABLE_CLAUDE_CODE.md` and `Spendable_Claude_Improvements.md`. Live since 31 December: the new version is serving. It has not been played through by hand on the live address.
 
 - *Consent.* A payment prepared in one tab could still be opened and signed after another tab had sent the person back to agree again. It's now refused. A slow price check also can't unlock a payment whose wallet has already opened. Both have tests that failed on the old code.
 - *Stuck fee step.* When the fee rose, a recipient's open page kept offering the old amount, and every yes was refused until they refreshed. It now gets the new price by itself.
@@ -78,7 +78,7 @@ Updated 31 December 2026. Submission closes 7 January 2027, end of day UTC.
 
 ## Three highest-priority items
 
-1. **Connect the pilot.** `docs/PILOT_SETUP.md`, steps 1 to 7. Without it nobody can use the product. Step 1 is done. The rest needs the database password, email settings and Vercel settings, which only the account holder can enter.
+1. **Finish connecting the pilot.** `docs/PILOT_SETUP.md`, step 7: sign in with an emailed code, then read `/api/diagnostics`.
 2. **Make the first real transfers.** `docs/TESTNET_RUNBOOK.md`. Needs a throwaway wallet and faucet funds.
 3. **Prove Vibed.** A sandbox key, then `pnpm verify:card --order` and a test event from their dashboard.
 

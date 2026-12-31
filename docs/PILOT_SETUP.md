@@ -17,7 +17,7 @@ What's set today, what's missing, and the exact order to switch the pilot on. No
 
 So "This site runs the example only" isn't an error. The code is there and the settings aren't.
 
-**Update, later on 31 December:** `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `CRON_SECRET` are saved in Vercel, Production only and hidden. Their values haven't been tried yet, because the site is still in `demo`.
+**Update, later on 31 December:** `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `CRON_SECRET` are saved in Vercel, Production only and hidden. `SPENDABLE_MODE` is `integration` for Production and `demo` for previews. The live site reaches the database. The email sender and both templates are saved but not tried yet.
 
 ## Every setting
 
