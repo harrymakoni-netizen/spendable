@@ -31,7 +31,7 @@ Updated 31 December 2026. Submission closes 7 January 2027, end of day UTC.
 | Activity figures can't be inflated or unpicked | local simulation | `tests/db/impact.test.ts`, `tests/unit/suppress.test.ts` |
 | Circle's contract, burn event, call, hook, message and fee formats | checked against live data | `tests/unit/circle-live.test.ts`, `tests/fixtures/circle-sandbox.json` |
 | Vibed's endpoints and reply shapes | read from its docs and OpenAPI file | `docs/INTEGRATIONS.md` |
-| Live demo at https://spendable-ten.vercel.app | live, simulated numbers | This version, played signed out on 31 December: choice, fee raised to 2.00 and put back, all three paid, 1,198.00 received. `/impact` and `/verify` say "Pilot not connected" |
+| Live demo at https://spendable-ten.vercel.app | live, simulated numbers | The version before the review, played signed out on 31 December: choice, fee raised to 2.00 and put back, all three paid, 1,198.00 received. `/impact` and `/verify` say "Pilot not connected" |
 | Base Sepolia control payment, Base to Solana devnet, manual delivery | unverified | `docs/TESTNET_RUNBOOK.md` |
 | Vibed sandbox order, readback, freeze, webhook from Vibed | unverified | `docs/INTEGRATIONS.md`, "Prove it" |
 | Hosted database | created, not connected to the site | Supabase project with all four migrations, matching the tested copy. No people in it |
@@ -58,7 +58,7 @@ Updated 31 December 2026. Submission closes 7 January 2027, end of day UTC.
 
 **Prompt 7, release.** Three journeys: the anonymous demo passes. The mixed-network payout and the sandbox card order pass on local stand-ins and stop at the real services.
 
-**Review against both original briefs.** Everything was read against `SPENDABLE_CLAUDE_CODE.md` and `Spendable_Claude_Improvements.md`. On the working branch only, not on the live site until it's merged to `main`.
+**Review against both original briefs.** Everything was read against `SPENDABLE_CLAUDE_CODE.md` and `Spendable_Claude_Improvements.md`. Live since 31 December: the new version is serving, still in example mode, with payouts and cards off. It has not been played through by hand on the live address.
 
 - *Consent.* A payment prepared in one tab could still be opened and signed after another tab had sent the person back to agree again. It's now refused. A slow price check also can't unlock a payment whose wallet has already opened. Both have tests that failed on the old code.
 - *Stuck fee step.* When the fee rose, a recipient's open page kept offering the old amount, and every yes was refused until they refreshed. It now gets the new price by itself.
