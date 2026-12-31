@@ -44,7 +44,7 @@ export default async function VerifyPage() {
           ) : <p className="mt-4 rounded-lg border-2 border-dashed border-field p-5 font-[620]">{none}</p>}
           <h3 className="mt-7 text-lg">What to look for</h3>
           <ol className="mt-2 grid max-w-[66ch] list-decimal gap-2 pl-5">
-            <li>Open the Base transaction. It should burn the first amount through Circle’s contract, <span className="figures break-all">{NETWORKS.base.tokenMessengerV2}</span>.</li>
+            <li>Open the Base transaction. It should burn the first amount through Circle’s contract, <span className="figures block break-all">{NETWORKS.base.tokenMessengerV2}</span></li>
             <li>Open the Solana transaction. It should show the second amount arriving in one USDC account, marked finalised.</li>
             <li>The difference is the delivery fee. If a link is missing, we haven’t checked that step, so don’t count it.</li>
           </ol>

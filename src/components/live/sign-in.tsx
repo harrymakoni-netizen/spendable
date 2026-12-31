@@ -11,6 +11,7 @@ export function SignIn({ intro, emailHint, local }: { intro: string; emailHint?:
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
+  const [again, setAgain] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -53,7 +54,8 @@ export function SignIn({ intro, emailHint, local }: { intro: string; emailHint?:
           <label htmlFor="code" className="font-medium">Code from the email</label>
           <input id="code" className="field figures mt-1" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6,10}" required autoFocus value={code} onChange={(e) => setCode(e.target.value)} />
           <p className="mt-1 text-[0.9375rem] text-moss">
-            {local ? "Local server: codes are written to .local/outbox.log." : "If that address was invited, a code is on its way. It can take a minute."}
+            {again ? "If that address was invited, a new code is on its way. Only the latest one works." : "If that address was invited, a code is on its way. It can take a minute."}
+            {local && " Local server: codes are written to .local/outbox.log."}
           </p>
         </div>
       )}
@@ -61,7 +63,10 @@ export function SignIn({ intro, emailHint, local }: { intro: string; emailHint?:
       <div className="flex flex-wrap items-center gap-4">
         <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "One moment" : sent ? "Sign in" : "Email me a code"}</button>
         {sent && (
-          <button type="button" className="link min-h-11" onClick={() => { setSent(false); setCode(""); setProblem(null); }}>Use a different email</button>
+          <>
+            <button type="button" className="link min-h-11" disabled={busy} onClick={() => void run(async () => { await api("auth/code", { body: { email: email.trim() } }); setCode(""); setAgain(true); })}>Send a new code</button>
+            <button type="button" className="link min-h-11" disabled={busy} onClick={() => { setSent(false); setAgain(false); setCode(""); setProblem(null); }}>Use a different email</button>
+          </>
         )}
       </div>
     </form>

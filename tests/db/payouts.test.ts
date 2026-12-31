@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Person } from "@/server/session";
 import { usdcAccountFor, parseSolanaAddress } from "@/providers/solana";
 import { accept, agreeNow, approveIfNeeded, baseWallet, boot, lockAll, makePayday, pay, send, solanaWallet, usdcOf, type Harness } from "../support/harness";
@@ -313,6 +313,39 @@ describe("price and consent", () => {
     expect(await status(guest!.paydayId)).toEqual(["needs_attention"]);
     await agreeNow(h, guest!);
     expect(await status(guest!.paydayId)).toEqual(["verified"]);
+  });
+
+  it("won’t open the wallet for a payment whose agreement was withdrawn from another tab", async () => {
+    const [guest] = await makePayday(h, lead, [{ name: "Maya", amount: "50" }]);
+    await accept(h, guest!, solanaWallet());
+    await lockAll(h, lead, guest!.paydayId);
+    await approveIfNeeded(h, lead, guest!.paydayId);
+    const stale = await h.payouts.preparePayment(lead, guest!.paydayId, guest!.allocationId);
+    // A second tab prices the payday again after the fee went up, so Maya has to say yes again.
+    h.stack.controls.forwardFee = 5_000_000;
+    await h.payouts.reviewPayday(lead, guest!.paydayId);
+    expect(await status(guest!.paydayId)).toEqual(["needs_attention"]);
+    await expect(h.payouts.markSignatureRequested(lead, stale.attemptId)).rejects.toMatchObject({ code: "CHANGED" });
+    // Nor once she has agreed to something else, because the old call still carries the old terms.
+    await h.claims.chooseNetwork(guest!.person, guest!.allocationId, "base");
+    await expect(h.payouts.markSignatureRequested(lead, stale.attemptId)).rejects.toMatchObject({ code: "CHANGED" });
+  });
+
+  it("a slow price check can’t unlock a payment whose wallet was opened meanwhile", async () => {
+    const [guest] = await makePayday(h, lead, [{ name: "Maya", amount: "50" }]);
+    await accept(h, guest!, solanaWallet());
+    await lockAll(h, lead, guest!.paydayId);
+    await approveIfNeeded(h, lead, guest!.paydayId);
+    const prepared = await h.payouts.preparePayment(lead, guest!.paydayId, guest!.allocationId);
+    const { circle } = (await import("@/server/providers")).providers();
+    const real = await circle.getFees(50_000_000n, true);
+    const slow = vi.spyOn(circle, "getFees").mockImplementationOnce(async () => {
+      await h.payouts.markSignatureRequested(lead, prepared.attemptId);
+      return { ...real, forwardFee: 5_000_000n, maxFee: 5_000_000n };
+    });
+    await h.payouts.reviewPayday(lead, guest!.paydayId);
+    slow.mockRestore();
+    await expect(h.claims.chooseNetwork(guest!.person, guest!.allocationId, "base")).rejects.toMatchObject({ code: "LOCKED" });
   });
 
   it("stops if the recipient changes something after the lead reviewed it", async () => {

@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Try a payday", description: "Choose 
 
 export default function DemoPage() {
   return (
-    <Page app bleed>
+    <Page bleed>
       <Demo phoneCode={<PhoneCode />} />
     </Page>
   );

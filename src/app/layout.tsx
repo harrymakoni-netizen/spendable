@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   title: { default: "Spendable: one payday, everyone chooses", template: "%s | Spendable" },
   description: "Pay your team from USDC on Base. Each person privately chooses Base or Solana, sees what they’ll receive, and can put some on a virtual card.",
 };
-export const viewport: Viewport = { themeColor: "#ffffff", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#f7f4ea", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

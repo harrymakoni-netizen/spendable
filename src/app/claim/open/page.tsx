@@ -26,7 +26,7 @@ export default async function OpenClaim({ searchParams }: { searchParams: Promis
   if (!person) {
     const hint = inviteId ? await inviteHint(inviteId) : null;
     return (
-      <Page narrow app>
+      <Page narrow>
         <div className="panel mt-8 grid gap-5">
           <h1 className="text-[clamp(1.9rem,6vw,2.8rem)]">Check it’s you</h1>
           <SignIn intro="Sign in with the email address your invitation was sent to. We’ll email you a code." emailHint={hint?.emailHint} local={env().AUTH_PROVIDER === "local"} />
@@ -41,13 +41,13 @@ export default async function OpenClaim({ searchParams }: { searchParams: Promis
       throw error;
     });
     if (!claim) redirect("/claim/open");
-    return <Page narrow app><ClaimView initial={claim} cards={cards} origin={new URL(env().APP_ORIGIN).origin} /><div className="mt-4"><SignOut email={person.email} /></div></Page>;
+    return <Page narrow><ClaimView initial={claim} cards={cards} origin={new URL(env().APP_ORIGIN).origin} /><div className="mt-4"><SignOut email={person.email} /></div></Page>;
   }
 
   const claims = await listClaims(person);
   const unclaimed = inviteId !== null && (await needsClaiming(inviteId, person));
   return (
-    <Page narrow app>
+    <Page narrow>
       <div className="panel mt-8 grid gap-6">
         <h1 className="text-[clamp(1.9rem,6vw,2.8rem)]">Your payments</h1>
         {unclaimed && <BindInvite email={person.email} />}

@@ -56,6 +56,8 @@ Payouts work without the two Vibed settings. Card controls switch off and say so
 
 Steps 1 to 7 switch on payouts. Steps 8 and 9 add cards.
 
+**Typing secrets only into Vercel and Supabase?** Skip step 2 and put the same settings straight into Vercel, Production only, marked Sensitive. Leave `SPENDABLE_MODE` on `demo` until step 6. `/api/diagnostics` then replaces `pnpm verify:config`. `.env.local` is needed later only for the command-line payment checks.
+
 1. **Create a Supabase project** used only for this pilot. *Done, with all four migrations applied.*
 2. Copy `.env.example` to `.env.local`, then fill in `SPENDABLE_MODE=integration`, `APP_ORIGIN`, `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `CRON_SECRET`.
 3. In Supabase, open **Authentication > Emails**. Put `{{ .Token }}` in both the *Magic link* and *Confirm signup* templates, so people get a code.

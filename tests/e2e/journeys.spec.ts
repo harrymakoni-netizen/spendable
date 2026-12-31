@@ -3,7 +3,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { LEAD_KEY } from "../support/stack";
-import { addEvmWallet, chooseAndAgree, control, inspect, openAsGuest, signIn } from "./helpers";
+import { addEvmWallet, chooseAndAgree, control, inspect, latestCode, openAsGuest, signIn } from "./helpers";
 
 /**
  * The awkward half of a payday, in real browser sessions: an expired link, a fee
@@ -66,6 +66,39 @@ test("an expired link says so, and a replacement works", async ({ browser }) => 
   await chooseAndAgree(benPage, "Base");
 });
 
+test("cancelling a link asks first, because it clears what someone chose", async () => {
+  await lead.reload();
+  await row("Ben").getByRole("button", { name: "Cancel link" }).click();
+  await expect(row("Ben").getByText("they’ll have to choose and confirm their wallet again", { exact: false })).toBeVisible();
+  await row("Ben").getByRole("button", { name: "Keep it" }).click();
+  await lead.reload();
+  await expect(row("Ben").getByText("Ready to pay")).toBeVisible();
+});
+
+test("someone whose code never came can ask for another, and only the newest works", async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage();
+  await page.goto("/paydays/new");
+  const code = page.getByLabel("Code from the email");
+  let asked = Date.now();
+  await page.getByLabel("Email address").fill(boss);
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  await expect(code).toBeVisible();
+  const first = await latestCode(boss, asked);
+  asked = Date.now();
+  await page.getByRole("button", { name: "Send a new code" }).click();
+  const second = await latestCode(boss, asked);
+  await expect(page.getByText("Only the latest one works", { exact: false })).toBeVisible();
+  if (first !== second) {
+    await code.fill(first);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByText("That code didn’t work", { exact: false })).toBeVisible();
+  }
+  await code.fill(second);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByLabel("What is this for?")).toBeVisible();
+  await page.context().close();
+});
+
 test("a higher fee stops the payment until Ana agrees again, and Ben isn’t held up", async () => {
   await control({ forwardFee: 3_000_000 });
   await lead.reload();
@@ -73,8 +106,8 @@ test("a higher fee stops the payment until Ana agrees again, and Ben isn’t hel
   await expect(lead.getByText("Ana can’t be paid yet.")).toBeVisible();
   await expect(lead.getByRole("button", { name: /Confirm this payment for 40.00 USDC/ })).toBeEnabled();
   await lead.getByRole("button", { name: "Go back" }).click();
-  await anaPage.reload();
-  await expect(anaPage.getByText("The delivery fee rose above what they agreed to", { exact: false }).or(anaPage.getByText("The delivery fee went up", { exact: false })).first()).toBeVisible();
+  // Ana’s page is still open. It has to notice by itself and offer the new amount, or every yes would be refused.
+  await expect(anaPage.getByText("The delivery fee rose above what they agreed to", { exact: false }).or(anaPage.getByText("The delivery fee went up", { exact: false })).first()).toBeVisible({ timeout: 40_000 });
   await anaPage.getByRole("button", { name: /Agree to receive at least/ }).click();
   await expect(anaPage.getByText("You’re all set")).toBeVisible();
   await lead.reload();
@@ -89,9 +122,16 @@ test("a refresh while money is moving keeps the truth, and nothing can be sent t
   await lead.getByRole("button", { name: "Allow this amount" }).click();
   await expect(lead.getByText("Permission given", { exact: false })).toBeVisible();
   for (const name of ["Ana", "Ben"]) {
+    // Ben’s money leaves, but our server never hears the wallet’s answer.
+    if (name === "Ben") await lead.route("**/submitted", (route) => route.abort());
     await lead.getByRole("button", { name: `Pay ${name}` }).click();
     await lead.getByRole("button", { name: "Open wallet to sign" }).click();
     await expect(lead.getByText(`${name}’s payment was sent`, { exact: false })).toBeVisible();
+    if (name === "Ben") {
+      await expect(lead.getByText("Don’t pay again", { exact: false })).toBeVisible();
+      await expect(lead.getByText("Nothing was changed", { exact: false })).toHaveCount(0);
+      await lead.unroute("**/submitted");
+    }
   }
   await expect(row("Ana").getByRole("list", { name: "Ana’s payment history" })).toContainText("Confirmed on Base", { timeout: 40_000 });
   await anaPage.reload();

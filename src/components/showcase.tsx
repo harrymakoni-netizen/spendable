@@ -28,15 +28,15 @@ export function Showcase() {
             She agrees to the least she’ll receive. If fees push it lower, you can’t pay until she says yes again. You see her network and wallet, and nothing about her card.
           </p>
         </div>
-        <div inert aria-hidden="true" className="mt-12 h-[34rem] text-ink select-none lg:mt-16 lg:h-[42.5rem]">
-          <div className="relative mx-auto h-full max-w-[76rem]">
-            <div className="absolute top-0 left-0 z-10 w-[24rem] [zoom:.68] sm:[zoom:.92] [&_.phone]:overflow-hidden [&_.phone]:rounded-[40px] [&_.phone]:border-[9px] [&_.phone]:border-inkhover">
+        <div inert aria-hidden="true" className="mx-auto mt-12 max-w-[26rem] pb-16 text-ink select-none sm:max-w-none lg:mt-16 lg:pb-24">
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-center sm:gap-6 xl:items-center xl:justify-between">
+            <div className="w-[24rem] self-start [zoom:.7] md:[zoom:.8] [&_.phone]:overflow-hidden [&_.phone]:rounded-[40px] [&_.phone]:border-[9px] [&_.phone]:border-inkhover">
               <MayaPhone state={choosing} dispatch={still} id="show-a" />
             </div>
-            <div className="absolute top-24 left-[24rem] hidden w-[50rem] [zoom:.94] lg:block [&_.panel]:rounded-lg">
+            <div className="hidden w-[43rem] [zoom:.84] xl:block [&_.panel]:rounded-lg!">
               <LeadScreen view={leadView(paying)} dispatch={still} />
             </div>
-            <div className="absolute top-14 left-[21rem] w-[24rem] [zoom:.68] sm:left-[26rem] sm:[zoom:.92] lg:top-52 lg:right-0 lg:left-auto lg:z-10 [&_.phone]:overflow-hidden [&_.phone]:rounded-[40px] [&_.phone]:border-[9px] [&_.phone]:border-inkhover">
+            <div className="z-10 -mt-64 w-[24rem] self-end [zoom:.7] sm:mt-24 sm:self-start md:[zoom:.8] xl:mt-0 xl:self-center [&_.phone]:overflow-hidden [&_.phone]:rounded-[40px] [&_.phone]:border-[9px] [&_.phone]:border-inkhover">
               <MayaPhone state={spending} dispatch={still} id="show-c" />
             </div>
           </div>

@@ -7,7 +7,7 @@ import { checkFixedSplit, findDuplicateEmails, formatBps, MAX_RECIPIENTS, parseP
 import { api, messageOf } from "@/lib/api";
 import { connectEvm, useEvmWallets } from "@/lib/evm-wallet";
 import { PayBar } from "../pay-bar";
-import { Notice } from "../ui";
+import { Notice, Usdc } from "../ui";
 
 type Row = { key: number; name: string; email: string; value: string };
 export type Template = { id: string; name: string; shares: { name: string; bps: number }[] };
@@ -110,7 +110,7 @@ export function NewPayday({ templates }: { templates: Template[] }) {
         </div>
         <ol className="mt-3 rows">
           {rows.map((row, i) => (
-            <li key={row.key} className="grid grid-cols-[1fr_7rem] gap-3  py-4 sm:grid-cols-[1fr_1.4fr_7rem_auto] sm:items-end">
+            <li key={row.key} className="grid grid-cols-[1fr_7rem] gap-3 py-4 sm:grid-cols-[1fr_1.4fr_7rem_auto] sm:items-end">
               <div>
                 <label htmlFor={`name-${row.key}`} className="font-medium">Name</label>
                 <input id={`name-${row.key}`} className="field mt-1" required maxLength={60} autoComplete="off" value={row.name} onChange={(e) => change(row.key, { name: e.target.value })} />
@@ -138,6 +138,11 @@ export function NewPayday({ templates }: { templates: Template[] }) {
         {plan.state === "ready" ? (
           <>
             <PayBar label="How the total is split" slices={rows.map((r, i) => ({ id: String(r.key), name: r.name || `Person ${i + 1}`, gross: plan.amounts[i]!, network: null }))} />
+            <ul aria-label="Each person’s amount" className={`mt-4 grid gap-1.5 ${plan.hasRounding ? "" : "sm:sr-only"}`}>
+              {rows.map((r, i) => (
+                <li key={r.key} className="flex items-baseline justify-between gap-4"><span className="min-w-0 truncate">{r.name || `Person ${i + 1}`}</span><Usdc micro={plan.amounts[i]!} className="font-[620]" /></li>
+              ))}
+            </ul>
             <p className="mt-3">Everything is allocated.</p>
           </>
         ) : (

@@ -26,13 +26,26 @@ async function journal(tx: Tx | ReturnType<typeof db>, operationKey: string, eve
   await tx`insert into public.operation_journal (operation_key, event, detail) values (${operationKey}, ${event}, ${tx.json(detail)})`;
 }
 
+const OPEN_WITH_POSSIBLE_FUNDS = ["signature_requested", "submitted", "source_confirmed", "attested", "delivering", "received", "needs_attention"] as const;
+
 /* ---------- review and lock ---------- */
 
-async function invalidateConsent(allocationId: string, reason: string) {
-  await db()`
-    update public.allocations set agreed_revision = null, agreed_at = null, agreed_min_net_micro = null, agreed_max_fee_micro = null,
-      locked_at = null, locked_snapshot = null, attention = ${reason}
-    where id = ${allocationId} and received_at is null`;
+/**
+ * Sends someone back to agree again. Does nothing once their payment may be on its
+ * way: a wallet can open while we wait for a price, and that payment stays locked.
+ */
+async function invalidateConsent(allocationId: string, reason: string): Promise<boolean> {
+  return transaction(async (tx) => {
+    await tx`select 1 from public.allocations where id = ${allocationId} for update`;
+    const [busy] = await tx`
+      select 1 from public.payout_attempts where allocation_id = ${allocationId} and state = any(${OPEN_WITH_POSSIBLE_FUNDS as unknown as string[]}) limit 1`;
+    if (busy) return false;
+    const cleared = await tx`
+      update public.allocations set agreed_revision = null, agreed_at = null, agreed_min_net_micro = null, agreed_max_fee_micro = null,
+        locked_at = null, locked_snapshot = null, attention = ${reason}
+      where id = ${allocationId} and received_at is null returning id`;
+    return cleared.length > 0;
+  });
 }
 
 /** Everything the lead has to see before signing, priced now. */
@@ -57,7 +70,7 @@ export async function reviewPayday(person: Person, distributionId: string) {
       continue;
     }
     if (quote.maxFee > BigInt(row.agreed_max_fee_micro ?? "0")) {
-      await invalidateConsent(row.id, "The delivery fee rose above what they agreed to. They need to agree again.");
+      if (!(await invalidateConsent(row.id, "The delivery fee rose above what they agreed to. They need to agree again."))) continue;
       items.push({ allocationId: row.id, name: row.display_name, ready: false as const, reason: "The delivery fee rose above what they agreed to. They need to agree again." });
       continue;
     }
@@ -142,11 +155,11 @@ export async function lockPayments(person: Person, distributionId: string, input
   });
 }
 
-const OPEN_WITH_POSSIBLE_FUNDS = ["signature_requested", "submitted", "source_confirmed", "attested", "delivering", "received", "needs_attention"] as const;
-
 export async function unlockPayment(person: Person, distributionId: string, allocationId: string): Promise<void> {
   await transaction(async (tx) => {
     await leadGuard(tx, person, distributionId);
+    const [mine] = await tx`select 1 from public.allocations where id = ${allocationId} and distribution_id = ${distributionId} for update`;
+    if (!mine) throw notFound();
     const [busy] = await tx`
       select 1 from public.payout_attempts where allocation_id = ${allocationId} and state = any(${OPEN_WITH_POSSIBLE_FUNDS as unknown as string[]}) limit 1`;
     if (busy) throw new AppError(409, "IN_PROGRESS", "This payment may already be on its way, so it can’t be reopened.");
@@ -204,7 +217,9 @@ export async function preparePayment(person: Person, distributionId: string, all
 
   const quote = await createQuote(allocationId);
   if (quote.maxFee > BigInt(locked.agreed_max_fee_micro ?? "0")) {
-    await invalidateConsent(allocationId, "The delivery fee rose above what they agreed to. They need to agree again.");
+    if (!(await invalidateConsent(allocationId, "The delivery fee rose above what they agreed to. They need to agree again."))) {
+      throw new AppError(409, "ALREADY_SENT", "A payment to this person may already be on its way. Check its status instead of sending again.");
+    }
     throw new AppError(409, "OVER_CAP", "The delivery fee rose above what this person agreed to. They need to agree again before you can pay.");
   }
 
@@ -303,8 +318,13 @@ async function ownAttempt(tx: Tx, person: Person, attemptId: string) {
 /** Written before the wallet opens, so a crash after signing can always be recovered. */
 export async function markSignatureRequested(person: Person, attemptId: string): Promise<void> {
   await transaction(async (tx) => {
+    const [terms] = await tx<{ current: boolean }[]>`
+      select a.locked_at is not null and a.revision = p.revision as current
+      from public.allocations a join public.payout_attempts p on p.allocation_id = a.id where p.id = ${attemptId} for update of a`;
     const attempt = await ownAttempt(tx, person, attemptId);
     if (attempt.state !== "prepared") throw new AppError(409, "ALREADY_OPENED", "Your wallet was already opened for this payment. Check its status first.");
+    // Another tab may have reopened this payment, or sent it back to the recipient, since it was prepared.
+    if (!terms?.current) throw new AppError(409, "CHANGED", "This payment changed since you confirmed it. Review the payday again.");
     if (!attempt.quote_ok) throw new AppError(409, "QUOTE_EXPIRED", "This price has expired. Start this payment again for a current one.");
     await tx`update public.payout_attempts set state = 'signature_requested', signature_requested_at = now(), updated_at = now(), next_check_at = now() + interval '20 seconds' where id = ${attemptId}`;
     await journal(tx, attempt.operation_key, "signature_requested");

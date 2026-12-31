@@ -93,12 +93,14 @@ export function PayPanel({ payday, refresh }: { payday: LeadPayday; refresh: (fo
         hash = await sendCall(connected.wallet, connected.address, call);
       } catch (error) {
         const result = isRejection(error) ? await api<{ message: string }>(`attempts/${attemptId}/close`, { body: { reason: "rejected" } }) : null;
-        await refresh(true);
+        await refresh(true).catch(() => undefined);
         if (result) return result.message;
         throw new Error("Your wallet didn’t say whether it sent this. We’re checking Base. Don’t pay again until this is clear.");
       }
-      await api(`attempts/${attemptId}/submitted`, { body: { txHash: hash } });
-      await refresh(true);
+      // The money has left by now. If we can’t be told, say so plainly. The payment is found on Base either way.
+      const told = await api(`attempts/${attemptId}/submitted`, { body: { txHash: hash } }).then(() => true, () => false);
+      await refresh(true).catch(() => undefined);
+      if (!told) throw new Error(`${name}’s payment was sent, but we lost contact before recording it. Don’t pay again. Refresh this page and we’ll find it on Base.`);
       return `${name}’s payment was sent. You’ll see it here once it arrives.`;
     });
 
@@ -172,7 +174,7 @@ export function PayPanel({ payday, refresh }: { payday: LeadPayday; refresh: (fo
           {connected && !prepared && (
             <ul className="mt-5 rows">
               {payable.map((row) => (
-                <li key={row.id} className="flex flex-wrap items-center justify-between gap-3  py-3">
+                <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <span><span className="font-semibold">{row.name}</span> <Usdc micro={BigInt(row.gross)} /></span>
                   <button type="button" className="btn btn-secondary btn-small" disabled={busy !== null || (row.chain === "solana" && approval?.needed)} onClick={() => void prepare(row)}>
                     {busy === row.id ? "Preparing" : row.attempt?.state === "failed" || row.attempt?.state === "rejected" ? `Try ${row.name} again` : `Pay ${row.name}`}

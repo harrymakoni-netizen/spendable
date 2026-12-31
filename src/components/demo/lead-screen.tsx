@@ -99,6 +99,15 @@ export function LeadScreen({ view, dispatch }: Props) {
   );
 }
 
+/** The editor sits with the visitor’s other controls, because a real lead couldn’t change a payday that’s been paid. */
+function openSplit() {
+  const editor = document.getElementById("change-team");
+  if (!(editor instanceof HTMLDetailsElement)) return;
+  editor.open = true;
+  editor.scrollIntoView({ block: "center" });
+  editor.querySelector("input")?.focus({ preventScroll: true });
+}
+
 function Result({ view, dispatch }: Props) {
   return (
     <div id="result" className="mt-6 scroll-mt-4 rounded-lg bg-mist p-5 sm:p-7">
@@ -114,6 +123,7 @@ function Result({ view, dispatch }: Props) {
       <p className="mt-3 text-[0.9375rem] text-moss">Your client did nothing differently.</p>
       <div className="mt-5 flex flex-wrap gap-2">
         <button type="button" className="btn btn-primary max-lg:hidden" onClick={() => dispatch({ type: "secondPayday" })}>Run the next payday</button>
+        <button type="button" className="btn bg-white hover:bg-rule max-sm:w-full" onClick={openSplit}>Try another split</button>
         <Link href="/verify" className="btn bg-white hover:bg-rule max-sm:w-full">See how to verify it</Link>
       </div>
     </div>

@@ -2,11 +2,11 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "./logo";
 
-export type PageProps = { children: ReactNode; narrow?: boolean; app?: boolean; bleed?: boolean };
+export type PageProps = { children: ReactNode; narrow?: boolean; bleed?: boolean };
 
 function Header({ payouts }: { payouts: boolean }) {
   return (
-    <header className="bg-white">
+    <header>
       <div className="mx-auto flex h-16 max-w-[84rem] items-center justify-between gap-3 px-4 sm:h-20 sm:px-8">
         <Link href="/" className="inline-flex min-h-11 items-center" aria-label="Spendable home">
           <Logo className="h-[1.7rem] sm:h-9" />
@@ -37,13 +37,13 @@ function Footer() {
   );
 }
 
-/** `app` screens sit on a tinted ground with white panels. Everything else is white. */
-export function PageFrame({ children, narrow = false, app = false, bleed = false, payouts = false }: PageProps & { payouts?: boolean }) {
+/** Every page sits on the same ivory ground. White is kept for the panels people act on. */
+export function PageFrame({ children, narrow = false, bleed = false, payouts = false }: PageProps & { payouts?: boolean }) {
   return (
     <div className="flex min-h-dvh flex-col">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-20 focus:bg-white focus:px-3 focus:py-2">Skip to content</a>
       <Header payouts={payouts} />
-      <main id="main" className={`flex-1 ${app ? "bg-mist" : ""}`}>
+      <main id="main" className="flex-1">
         {bleed ? children : <div className={`mx-auto px-4 pb-16 sm:px-8 ${narrow ? "max-w-[38rem]" : "max-w-[84rem]"}`}>{children}</div>}
       </main>
       <Footer />

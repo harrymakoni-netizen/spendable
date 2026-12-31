@@ -16,7 +16,7 @@ Updated 31 December 2026. Submission closes 7 January 2027, end of day UTC.
 | Part | Verdict |
 |---|---|
 | Demo | **Released** 31 December |
-| Pilot | Code complete, **not connected**. No database, keys or test funds exist yet |
+| Pilot | Code complete, **not connected**. The database exists and is empty. The site has no database settings, keys or test funds yet |
 | Submission | Not competitive until a real person can use it. The rules ask for a live product, "not a demo" |
 
 ## Evidence
@@ -40,7 +40,7 @@ Updated 31 December 2026. Submission closes 7 January 2027, end of day UTC.
 
 ## Last full run
 
-`pnpm check`: **exit 0**, first in a clean clone with no settings, then again after migration 4 was added. Lint and types clean, 179 unit and integration tests passed, production build passed, 42 browser tests passed. Three browser tests were **skipped on purpose**: the phone run skips the all-sizes pass and the QR code test, and the desktop run skips the phone-button test. `pnpm audit --prod`: no known vulnerabilities. `SPENDABLE_MODE=production` refuses to serve.
+`pnpm check`: every part passed after the review below, with the parts run side by side. Lint and types clean, 181 unit and integration tests passed, production build passed, 46 browser tests passed. The clean clone with no settings was last tried before the review. Three browser tests were **skipped on purpose**: the phone run skips the all-sizes pass and the QR code test, and the desktop run skips the phone-button test. `pnpm audit --prod`: no known vulnerabilities. `SPENDABLE_MODE=production` refuses to serve.
 
 ## Sprint log, 31 December 2026
 
@@ -57,6 +57,14 @@ Updated 31 December 2026. Submission closes 7 January 2027, end of day UTC.
 **Prompt 6, evidence.** "Pilot not connected" replaces zeros nobody counted. Figures are also hidden when subtracting them would reveal a small group. Card orders only count after a verified Solana payment. `/verify` shows only staff accounts that agreed, on both sides.
 
 **Prompt 7, release.** Three journeys: the anonymous demo passes. The mixed-network payout and the sandbox card order pass on local stand-ins and stop at the real services.
+
+**Review against both original briefs.** Everything was read against `SPENDABLE_CLAUDE_CODE.md` and `Spendable_Claude_Improvements.md`. On the working branch only, not on the live site until it's merged to `main`.
+
+- *Consent.* A payment prepared in one tab could still be opened and signed after another tab had sent the person back to agree again. It's now refused. A slow price check also can't unlock a payment whose wallet has already opened. Both have tests that failed on the old code.
+- *Stuck fee step.* When the fee rose, a recipient's open page kept offering the old amount, and every yes was refused until they refreshed. It now gets the new price by itself.
+- *Honest messages.* If our server can't be reached just after a payment is sent, the page used to say "Nothing was changed". It now says the payment was sent and not to pay again.
+- *Smaller gaps.* Sign-in can send a new code. Cancelling a link asks first. Exact amounts can be read on phones before rounding is confirmed. "Try another split" is at the end of the example.
+- *Look.* The warm ivory ground the first brief asked for, with white kept for panels. Figures line up in columns. On the home page, no screen covers another's amounts. Compare in `docs/screenshots/review-*.png`.
 
 ## Decisions
 

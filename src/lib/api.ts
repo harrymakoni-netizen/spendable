@@ -5,7 +5,8 @@ export class ApiError extends Error {
   }
 }
 
-const OFFLINE = "You seem to be offline. Nothing was changed. Try again once you’re connected.";
+// A lost reply looks the same as a request that never left, so this can’t promise that nothing changed.
+const OFFLINE = "We couldn’t reach Spendable. Check your connection, then refresh to see where things stand.";
 
 export async function api<T = { ok: true }>(path: string, options: { body?: unknown; method?: "GET" | "POST" | "DELETE" } = {}): Promise<T> {
   let response: Response;

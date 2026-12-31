@@ -31,7 +31,7 @@ export function Challenges({ state, dispatch, phoneCode }: Props & { phoneCode: 
             It might have gone through, so you can check on it but not send it again.
           </Challenge>
         </div>
-        <details className="mt-4 rounded-md bg-white px-4 sm:px-5">
+        <details id="change-team" className="mt-4 rounded-md bg-white px-4 sm:px-5">
           <summary className="min-h-12 content-center font-[620]">Change the team</summary>
           <div className="grid gap-3 pb-5">
             {(["tari", "leo"] as const).map((who) => {

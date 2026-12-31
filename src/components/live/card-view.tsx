@@ -104,11 +104,11 @@ export function CardView({ initial }: { initial: Data }) {
                   <button type="button" className="btn btn-secondary btn-small mt-2" disabled={busy} onClick={() => void run(async () => { await api(`card/${card.id}/activate`); })}>Activate in the sandbox</button>
                 </Notice></div>
               )}
-              <div className="mt-5 grid gap-2 sm:flex sm:flex-wrap">
+              <div className="mt-5 grid grid-cols-2 gap-2 *:px-3!">
                 <button type="button" className="btn btn-secondary" disabled={busy} aria-pressed={card.frozen} onClick={() => void run(async () => { await api(`card/${card.id}/freeze`, { body: { frozen: !card.frozen } }); return card.frozen ? "Card unfrozen." : "Card frozen."; })}>
                   {card.frozen ? "Unfreeze card" : "Freeze card"}
                 </button>
-                <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => buy("approved")}>Test a $12.50 purchase</button>
+                <button type="button" className="btn btn-primary order-first" disabled={busy} onClick={() => buy("approved")}>Test a $12.50 purchase</button>
                 <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => buy("declined")}>Ask for a declined one</button>
                 <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void run(async () => { await api(`card/${card.id}/refresh`); return "Balance checked."; })}>Check balance</button>
               </div>
@@ -121,7 +121,7 @@ export function CardView({ initial }: { initial: Data }) {
               ) : (
                 <ul className="mt-2 rows">
                   {data.transactions.map((t) => (
-                    <li key={t.id} className="flex justify-between gap-4  py-2.5">
+                    <li key={t.id} className="flex justify-between gap-4 py-2.5">
                       <span>{t.description}{t.declined && <span className="block text-[0.9375rem] text-brick">{t.declineRequested ? "Declined because you asked for it" : `Declined by Vibed${t.declineReason ? `: ${t.declineReason}` : ""}`}</span>}</span>
                       <Usd cents={BigInt(t.amountCents)} className={t.declined ? "line-through" : ""} />
                     </li>
@@ -161,7 +161,7 @@ export function CardView({ initial }: { initial: Data }) {
               <div>
                 <label htmlFor="load" className="font-medium">Amount for the card, in dollars</label>
                 <input id="load" className="field figures mt-1 max-w-48 block" inputMode="decimal" autoComplete="off" value={amount} aria-invalid={amountProblem ? true : undefined} aria-describedby="load-problem" onChange={(e) => setAmount(e.target.value)} />
-                <p id="load-problem" role="status" className="mt-1 min-h-6 text-brick">{amountProblem}</p>
+                <p id="load-problem" role="status" className="mt-1 text-brick">{amountProblem}</p>
               </div>
               {!pricing && <Notice tone="problem">Vibed’s prices aren’t available right now, so we can’t show a total. Try again in a minute.</Notice>}
               {quote && (

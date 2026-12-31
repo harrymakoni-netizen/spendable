@@ -240,6 +240,20 @@ test("works from the keyboard", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Your choice is with the sender" })).toBeVisible();
 });
 
+test("trying another split opens the editor and starts a fresh payday with it", async ({ page }) => {
+  await page.goto("/demo");
+  await network(page, "Base").check();
+  await page.getByRole("button", { name: "Save my choice" }).click();
+  await look(page, "Your screen");
+  await page.getByRole("button", { name: "Pay all three" }).click();
+  await page.getByRole("heading", { name: "1 of 3 chose Solana" }).waitFor();
+  await page.getByRole("button", { name: "Try another split" }).click();
+  await page.getByLabel("Tari, %").fill("40");
+  await page.getByLabel("Maya, %").fill("40");
+  await page.getByRole("button", { name: "Start again with this split" }).click();
+  await expect(maya(page).getByText("480.00").first()).toBeInViewport();
+});
+
 test("live pages on a demo-only server explain themselves", async ({ page }) => {
   for (const [path, title] of [
     ["/paydays/new", "This site runs the example only"], ["/card", "Test cards aren’t switched on here"],

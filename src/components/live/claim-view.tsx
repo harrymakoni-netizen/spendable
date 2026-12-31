@@ -19,6 +19,7 @@ type Costs = Json<Awaited<ReturnType<typeof compareCosts>>>;
 export function ClaimView({ initial, origin, cards }: { initial: Claim; origin: string; cards: boolean }) {
   const [claim, setClaim] = useState(initial);
   const [costs, setCosts] = useState<Costs | null>(null);
+  const [priced, setPriced] = useState(0);
   const [changing, setChanging] = useState(initial.chain === null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -28,12 +29,14 @@ export function ClaimView({ initial, origin, cards }: { initial: Claim; origin: 
   const open = !claim.locked && claim.receivedNet === null;
 
   // Costs depend on the wallet too: a wallet that already holds USDC skips the account fee.
+  // They’re read again whenever an agreement falls through, or the old price would be refused for ever.
+  const asked = claim.attention !== null;
   useEffect(() => {
     if (!open) return;
     let live = true;
     api<Costs>(`claims/${id}/costs`).then((c) => live && setCosts(c), (e: unknown) => live && setProblem(messageOf(e)));
     return () => { live = false; };
-  }, [id, open, claim.chain, claim.walletVerified, claim.gross]);
+  }, [id, open, claim.chain, claim.walletVerified, claim.gross, asked, priced]);
 
   useEffect(() => {
     if (claim.receivedNet !== null) return;
@@ -51,6 +54,8 @@ export function ClaimView({ initial, origin, cards }: { initial: Claim; origin: 
       await load();
     } catch (error) {
       setProblem(isRejection(error) ? "You closed the wallet request. Nothing changed." : messageOf(error));
+      setPriced((n) => n + 1);
+      await load().catch(() => undefined);
     } finally {
       setBusy(false);
     }
@@ -177,23 +182,22 @@ function NetworkForm({ cards, costs, current, busy, onSave }: { cards: boolean; 
   const example = card && quoteCard(10_000n, true, card);
   const repeat = card && quoteCard(10_000n, false, card);
   const lines = {
-    base: costs ? [`About ${formatUsdc(BigInt(costs.base.estimatedNet))}`, "No delivery fee"] : ["Getting the live price"],
-    solana: !solana ? ["Getting the live price"] : solana.available ? [`About ${formatUsdc(BigInt(solana.estimatedNet))}`, `${formatUsdc(BigInt(solana.estimatedFee))} delivery fee`] : [solana.reason],
+    base: costs ? { net: formatUsdc(BigInt(costs.base.estimatedNet)), note: "No delivery fee" } : { net: null, note: "Getting the live price" },
+    solana: !solana ? { net: null, note: "Getting the live price" } : solana.available ? { net: formatUsdc(BigInt(solana.estimatedNet)), note: `${formatUsdc(BigInt(solana.estimatedFee))} delivery fee` } : { net: null, note: solana.reason },
   };
   return (
     <form className="mt-3 grid gap-5" onSubmit={(e) => { e.preventDefault(); if (!choice) return setAsked(true); void onSave(choice); }}>
       <fieldset aria-describedby={asked && !choice ? "network-problem" : undefined}>
         <legend className="sr-only">Network</legend>
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+        <div className="grid gap-2">
           {(["base", "solana"] as const).map((network) => (
-            <label key={network} className="choice p-3! sm:p-4!">
-              <span className="flex items-center gap-2.5">
-                <input type="radio" name="network" checked={choice === network} onChange={() => setChoice(network)} />
-                <span className="text-lg font-[660]">{NETWORKS[network].label}</span>
-              </span>
-              <span className="figures mt-2 grid gap-0.5 text-[0.9375rem] leading-snug">
-                {lines[network].map((line, i) => <span key={line} className={i === 0 ? "font-semibold" : "text-moss"}>{line}</span>)}
-                <span className="text-moss">{network === "base" ? "No virtual card" : cards ? "Virtual card, if you want one" : "Virtual card not connected yet"}</span>
+            <label key={network} className="choice flex! items-center gap-3">
+              <input type="radio" name="network" checked={choice === network} onChange={() => setChoice(network)} aria-label={NETWORKS[network].label} aria-describedby={`cost-${network}`} />
+              <span className="text-[1.125rem] leading-tight font-[660]" aria-hidden="true">{NETWORKS[network].label}</span>
+              <span id={`cost-${network}`} className="figures ml-auto grid min-w-0 text-right text-[0.875rem] leading-snug text-moss">
+                <span className={lines[network].net ? "text-[1.125rem] font-[660] text-ink" : ""}>{lines[network].net ? <><span className="text-[0.875rem] font-[380] text-moss">about </span>{lines[network].net}</> : lines[network].note}</span>
+                {lines[network].net && <span>{lines[network].note}</span>}
+                <span>{network === "base" ? "No virtual card" : cards ? "Virtual card, optional" : "Virtual card not connected yet"}</span>
               </span>
             </label>
           ))}

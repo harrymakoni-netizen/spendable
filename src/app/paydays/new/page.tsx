@@ -19,7 +19,7 @@ export default async function NewPaydayPage() {
   const person = await currentPerson();
   if (!person) {
     return (
-      <Page narrow app>
+      <Page narrow>
         <div className="panel mt-8 grid gap-5">
           <h1 className="text-[clamp(1.9rem,6vw,2.8rem)]">Create a payout</h1>
           <SignIn intro="This pilot runs on test networks and is open to invited testers. Sign in with the email address you were approved with." local={env().AUTH_PROVIDER === "local"} />
@@ -30,7 +30,7 @@ export default async function NewPaydayPage() {
   }
   if (!person.canLead) {
     return (
-      <Page narrow app>
+      <Page narrow>
         <div className="panel mt-8 grid gap-5">
           <h1 className="text-[clamp(1.9rem,6vw,2.8rem)]">Create a payout</h1>
           <Notice>Your email isn’t on the tester list, so you can’t create payouts yet. If someone invited you to receive one, <Link href="/claim/open" className="link">see your payments</Link>.</Notice>
@@ -41,7 +41,7 @@ export default async function NewPaydayPage() {
   }
   const { paydays, templates } = await listPaydays(person);
   return (
-    <Page app>
+    <Page>
       <div className="mx-auto max-w-[56rem] pt-10">
         <h1 className="text-[clamp(1.9rem,6vw,3rem)]">Create a payout</h1>
         <p className="mt-3 max-w-[60ch] text-moss">Nothing is sent when you create this. You’ll get a private link for each person, and you pay once they’ve chosen.</p>

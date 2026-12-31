@@ -12,7 +12,7 @@
 
 1. No real Base Sepolia to Solana devnet payment by Spendable. See TESTNET_RUNBOOK.md.
 2. No real Vibed sandbox order or webhook. See INTEGRATIONS.md, "Prove it".
-3. No hosted database or sign-in, so nobody else can use it. See PILOT_SETUP.md.
+3. The hosted database isn't connected and sign-in isn't set up, so nobody else can use it. See PILOT_SETUP.md.
 
 Mainnet isn't supported, on purpose. It would need new addresses, a security review, legal advice and Vibed's approval.
 

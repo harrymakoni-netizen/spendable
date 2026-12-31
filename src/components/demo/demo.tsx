@@ -106,7 +106,7 @@ export function Demo({ phoneCode }: { phoneCode: ReactNode }) {
       </div>
 
       <div className="px-4 py-8 sm:px-8 lg:mt-10 lg:p-0">
-        <Challenges state={state} dispatch={dispatch} phoneCode={phoneCode} />
+        <Challenges state={state} dispatch={(action) => { dispatch(action); if (action.type === "split") show("maya"); }} phoneCode={phoneCode} />
       </div>
 
       {/* Phones show one screen at a time, and one button that is always the right next thing. */}

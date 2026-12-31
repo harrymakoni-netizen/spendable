@@ -63,7 +63,7 @@ export function PaydayView({ initial }: { initial: LeadPayday }) {
       <EnvironmentNote environment={payday.environment} />
       <div className="mt-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
         <h1 className="text-[clamp(1.9rem,5vw,3rem)]">{payday.title}</h1>
-        <p><Usdc micro={BigInt(payday.total)} className="text-3xl font-[700] tracking-[-0.045em]" /> <span className="ml-1 inline-block text-moss">from {shorten(payday.source)}</span></p>
+        <p><Usdc micro={BigInt(payday.total)} className="text-3xl font-[700] tracking-[-0.045em]" /> <span className="inline-block text-moss">from {shorten(payday.source)}</span></p>
       </div>
       <div className="mt-5">
         <PayBar
@@ -114,18 +114,11 @@ export function PaydayView({ initial }: { initial: LeadPayday }) {
                       {row.status === "not_invited" ? `Make ${row.name}’s link` : "Replace link"}
                     </button>
                     {row.status !== "not_invited" && (
-                      <button
-                        type="button"
-                        className="link min-h-11"
-                        disabled={busy !== null}
-                        onClick={() => void run(row.id, async () => {
-                          await api(`paydays/${payday.id}/revoke`, { body: { allocationId: row.id } });
-                          setLinks((now) => Object.fromEntries(Object.entries(now).filter(([id]) => id !== row.id)));
-                          return `${row.name}’s link no longer works, and their choice was cleared.`;
-                        })}
-                      >
-                        Cancel link
-                      </button>
+                      <CancelLink name={row.name} chosen={row.chain !== null} disabled={busy !== null} onCancel={() => run(row.id, async () => {
+                        await api(`paydays/${payday.id}/revoke`, { body: { allocationId: row.id } });
+                        setLinks((now) => Object.fromEntries(Object.entries(now).filter(([id]) => id !== row.id)));
+                        return `${row.name}’s link no longer works, and their choice was cleared.`;
+                      })} />
                     )}
                   </div>
                 )}
@@ -155,6 +148,20 @@ export function PaydayView({ initial }: { initial: LeadPayday }) {
             </div>
           </section>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function CancelLink({ name, chosen, disabled, onCancel }: { name: string; chosen: boolean; disabled: boolean; onCancel: () => Promise<void> }) {
+  const [asking, setAsking] = useState(false);
+  if (!asking) return <button type="button" className="link min-h-11" disabled={disabled} onClick={() => setAsking(true)}>Cancel link</button>;
+  return (
+    <div className="mt-1 grid w-full gap-3 rounded-md bg-mist p-4">
+      <p className="text-[0.9375rem]">{name}’s link will stop working{chosen ? ", and they’ll have to choose and confirm their wallet again" : ""}.</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn btn-primary btn-small" disabled={disabled} onClick={() => { setAsking(false); void onCancel(); }}>Cancel {name}’s link</button>
+        <button type="button" className="btn btn-small bg-white hover:bg-rule" onClick={() => setAsking(false)}>Keep it</button>
       </div>
     </div>
   );

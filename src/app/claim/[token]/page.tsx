@@ -12,7 +12,7 @@ export default async function ClaimPage({ params }: { params: Promise<{ token: s
   const { token } = await params;
   const { state } = await capabilities();
   return (
-    <Page narrow app>
+    <Page narrow>
       {state === "open" ? (
         <div className="panel mt-8">
           <h1 className="text-[clamp(1.9rem,6vw,2.8rem)]">Someone wants to pay you</h1>
