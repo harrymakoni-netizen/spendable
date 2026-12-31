@@ -10,12 +10,14 @@ What's set today, what's missing, and the exact order to switch the pilot on. No
 | Supabase project for Spendable | **Created 31 December**, US East, free plan. Not connected to the site yet | Listed projects |
 | Database version | 4, which is what the code needs. Tables, indexes, constraints and access rules match the tested local copy | Compared fingerprints of both |
 | Signed-out access | None: no table, function or sequence. Supabase opens new functions by default, which its security check caught and migration 4 closes | Supabase security check, plus a test |
-| Sign-in | Not configured. It uses 6-digit email codes, so there are **no redirect addresses to register** | `src/server/auth.ts` |
+| Sign-in | Not configured. It uses email codes, so there are **no redirect addresses to register** | `src/server/auth.ts` |
 | Vibed sandbox key and webhook | Not set | Vercel settings |
 | Network addresses (RPC) | Not set, so the public ones would be used. They're rate limited | Vercel settings |
 | Circle's sandbox | Needs no key. It answered with live fees | Read once with a web tool, not by the app |
 
 So "This site runs the example only" isn't an error. The code is there and the settings aren't.
+
+**Update, later on 31 December:** `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `CRON_SECRET` are saved in Vercel, Production only and hidden. Their values haven't been tried yet, because the site is still in `demo`.
 
 ## Every setting
 
@@ -60,8 +62,8 @@ Steps 1 to 7 switch on payouts. Steps 8 and 9 add cards.
 
 1. **Create a Supabase project** used only for this pilot. *Done, with all four migrations applied.*
 2. Copy `.env.example` to `.env.local`, then fill in `SPENDABLE_MODE=integration`, `APP_ORIGIN`, `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `CRON_SECRET`.
-3. In Supabase, open **Authentication > Emails**. Put `{{ .Token }}` in both the *Magic link* and *Confirm signup* templates, so people get a code.
-4. In **Authentication > Emails > SMTP settings**, add your own sender. The built-in one only reaches members of your Supabase project.
+3. In Supabase, open **Authentication > Emails > SMTP settings** and add your own sender. This comes first: free projects made since June 2026 can't edit email templates without one, and the built-in sender only reaches members of your Supabase team. Gmail works with an app password and no domain: host `smtp.gmail.com`, port `465`.
+4. In **Authentication > Emails**, put `{{ .Token }}` in both the *Magic link* and *Confirm sign up* templates and take out the link, so people get a code. Codes of 6 to 10 digits are accepted.
 5. Run `pnpm db:migrate` (it should say it’s already up to date), then `pnpm pilot:access add <your email> --staff`, then `pnpm verify:config`. Fix anything marked WRONG or FAILED.
 6. Add the same settings to Vercel (Production) and redeploy.
 7. Open `/api/health`. `features.payouts` should be `true`. Then sign in on `/paydays/new` with your own email.
