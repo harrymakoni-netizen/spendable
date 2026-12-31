@@ -6,7 +6,7 @@ import { NETWORKS, type Chain } from "@/config/networks";
 import { sum } from "@/domain/money";
 import type { AttemptState } from "@/domain/status";
 import { calls, type Expectation, type PreparedCall, type SourceReceipt } from "@/providers/base";
-import { forwardingHook } from "@/providers/circle";
+import { delayText, forwardingHook } from "@/providers/circle";
 import { ProviderError } from "@/providers/errors";
 import { addressToBytes32, parseSolanaAddress, usdcAccountFor } from "@/providers/solana";
 import { asUser, db, isUniqueViolation, transaction, type Tx } from "./db";
@@ -438,7 +438,10 @@ async function advance(row: AttemptRow): Promise<void> {
 
   if ((row.state === "source_confirmed" || row.state === "attested") && expected.kind === "burn" && row.expected.kind === "burn") {
     const reply = await circle.getMessage(row.source_tx_hash!);
-    if (reply.state === "waiting") return;
+    if (reply.state === "waiting") {
+      if (row.state === "source_confirmed") await setState(row, "source_confirmed", { last_error: delayText(reply.reason) });
+      return;
+    }
     const { message } = reply;
     const owner = parseSolanaAddress(row.expected.owner);
     const net = message.burn.amount - message.burn.feeExecuted;
@@ -461,7 +464,7 @@ async function advance(row: AttemptRow): Promise<void> {
     });
     const destination = reply.destinationTx ?? (await solana.findMintByNonce(message.nonce));
     if (!destination) return;
-    await setState(row, "delivering", { destination_tx: destination });
+    await setState(row, "delivering", { destination_tx: destination, last_error: null });
     return deliver(row, owner, net);
   }
 
@@ -479,7 +482,18 @@ async function deliver(row: AttemptRow, owner: ReturnType<typeof parseSolanaAddr
     amount: net,
     nonce: row.message_nonce as Hex,
   });
-  if (check.state === "not_found" || check.state === "confirming") return;
+  if (check.state === "confirming") return;
+  if (check.state === "not_found") {
+    // The forwarder may have replaced this transaction. The nonce account is used once, by whichever delivery really landed.
+    const landed = await providers().solana.findMintByNonce(row.message_nonce as Hex);
+    if (landed && landed !== row.destination_tx) {
+      await setState(row, "delivering", { destination_tx: landed });
+      return deliver(row, owner, net);
+    }
+    // Still nothing after a few looks: ask Circle again instead of waiting on a transaction that may never appear.
+    if (!landed && row.checks >= 4) await setState(row, "attested", { destination_tx: null });
+    return;
+  }
   if (check.state === "failed") return setState(row, "attested", { destination_tx: null, last_error: "A delivery on Solana failed. It can be tried again." });
   if (check.state === "mismatch") return setState(row, "needs_attention", { last_error: `The Solana delivery shows ${check.reason}.` });
   await db()`

@@ -79,6 +79,7 @@ const MessageResponse = z.object({
       status: z.string(),
       forwardState: z.string().nullish(),
       forwardTxHash: z.string().nullish(),
+      destinationMintTxHash: z.string().nullish(),
       delayReason: z.string().nullish(),
     }),
   ),
@@ -97,6 +98,22 @@ export function protocolFee(amount: bigint, minimumFeeBps: number): bigint {
   const scaled = BigInt(whole + fraction.padEnd(4, "0"));
   const denominator = 10_000n * 10_000n;
   return (amount * scaled + denominator - 1n) / denominator;
+}
+
+/** 64 bytes in base58. Circle’s schema describes these fields as 0x hashes, which a Solana delivery can’t be. */
+export const isSolanaSignature = (value: string | null | undefined): value is string => Boolean(value && /^[1-9A-HJ-NP-Za-km-z]{80,90}$/.test(value));
+
+/** Circle’s documented reasons for holding a transfer back. */
+export function delayText(reason: string | null): string | null {
+  switch (reason) {
+    case "insufficient_fee":
+      return "Circle is waiting for Base to finalise this, because the fast fee has gone up. It takes longer but costs no more.";
+    case "amount_above_max":
+    case "insufficient_allowance_available":
+      return "Circle is waiting for Base to finalise this, because fast transfers are at their limit. It takes longer but costs no more.";
+    default:
+      return null;
+  }
 }
 
 export type AttestedMessage =
@@ -181,7 +198,8 @@ export function createCircleProvider(options: { baseUrl: string; speed: "fast" |
               : forwardState
                 ? "pending"
                 : "none",
-        destinationTx: entry.forwardTxHash?.trim() || null,
+        // The mint Circle saw land comes first. The forwarder’s own transaction may still be pending, or get replaced.
+        destinationTx: [entry.destinationMintTxHash, entry.forwardTxHash].map((hash) => hash?.trim()).find(isSolanaSignature) ?? null,
       };
     },
   };

@@ -43,6 +43,8 @@ export type Controls = {
   holdForward: boolean;
   /** The forwarder gave up. */
   failForward: boolean;
+  /** Circle names a delivery that never lands, and a different one does. */
+  replacedForward: boolean;
   /** The delivery exists but isn’t final yet. */
   holdFinality: boolean;
   /** Deliver to the wrong account, to prove the check catches it. */
@@ -58,7 +60,7 @@ export type Controls = {
 };
 
 const DEFAULTS: Controls = {
-  holdAttestation: false, holdForward: false, failForward: false, holdFinality: false, misdeliver: false, forwardFee: 512_400,
+  holdAttestation: false, holdForward: false, failForward: false, replacedForward: false, holdFinality: false, misdeliver: false, forwardFee: 512_400,
   circleDown: false, vibedDown: false, vibedDropCreateReply: false, vibedStickAt: null,
 };
 
@@ -240,7 +242,7 @@ export async function startProviders(options: { ports?: Ports; webhook?: { url: 
         body: {
           messages: [{
             message: burn.message, attestation: `0x${"ab".repeat(65)}`, eventNonce: burn.nonce, status: "complete", cctpVersion: 2,
-            forwardState: controls.failForward ? "FAILED" : done ? "CONFIRMED" : "PENDING", forwardTxHash: done?.signature ?? null,
+            forwardState: controls.failForward ? "FAILED" : done ? "CONFIRMED" : "PENDING", forwardTxHash: controls.replacedForward ? fakeSignature(`${txHash}:replaced`) : (done?.signature ?? null),
           }],
         },
       };

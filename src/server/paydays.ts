@@ -9,6 +9,8 @@ import { hashSecret, newSecret } from "./crypto";
 import { asUser, db, transaction, type Tx } from "./db";
 import { AppError, notFound } from "./errors";
 import type { Person } from "./session";
+import { timelinesFor } from "./timeline";
+import type { TimelineEntry } from "@/domain/timeline";
 
 const Name = z.string().trim().min(1).max(60);
 export const CreatePayday = z
@@ -170,6 +172,7 @@ export type LeadRow = {
   attention: string | null;
   locked: boolean;
   received: { net: string } | null;
+  timeline: TimelineEntry[];
   attempt: {
     id: string;
     state: AttemptState;
@@ -221,6 +224,7 @@ export async function getPaydayForLead(person: Person, distributionId: string): 
       left join public.quotes q on q.id = p.quote_id
       where a.distribution_id = ${distributionId}
       order by a.position`;
+    const timelines = await timelinesFor(rows.map((r) => r.id));
     return {
       id: payday.id,
       title: payday.title,
@@ -238,6 +242,7 @@ export async function getPaydayForLead(person: Person, distributionId: string): 
         attention: r.attention,
         locked: r.locked_at !== null,
         received: r.received_at ? { net: r.received_net_micro ?? "0" } : null,
+        timeline: timelines[r.id] ?? [],
         status: paymentStatus({
           received: r.received_at !== null,
           attention: r.attention,
@@ -315,7 +320,9 @@ export async function exportPayday(person: Person, distributionId: string) {
     }[]
   >`
     select substr(encode(digest(a.id::text, 'sha256'), 'hex'), 1, 8) as code, a.gross_micro, a.chain, a.received_at, a.received_net_micro,
-      p.state, coalesce(pr.usage_consent, false) as consent, p.source_tx_hash, p.destination_tx, d.environment
+      p.state, coalesce(pr.usage_consent, false) as consent, d.environment,
+      (select tx_hash from public.chain_receipts where attempt_id = p.id and leg = 'source') as source_tx_hash,
+      (select tx_hash from public.chain_receipts where attempt_id = p.id and leg = 'destination') as destination_tx
     from public.allocations a
     join public.distributions d on d.id = a.distribution_id
     left join public.profiles pr on pr.id = a.recipient_id
@@ -324,7 +331,7 @@ export async function exportPayday(person: Person, distributionId: string) {
   return {
     exportedAt: new Date().toISOString(),
     environment: rows[0]?.environment ?? null,
-    note: "Test networks only. Transaction references appear only where the recipient agreed to share usage evidence.",
+    note: "Test networks only. Transaction references appear only once Spendable has checked them on the network, and only where the recipient agreed to share usage evidence.",
     payments: rows.map((r) => ({
       person: r.code,
       network: r.chain,

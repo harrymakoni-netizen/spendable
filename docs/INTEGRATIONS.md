@@ -1,6 +1,8 @@
 # Integrations
 
-All addresses, formats and endpoints below were read from official sources on **31 December 2026**. None has been exercised from this workspace, whose network blocks these hosts. See BUILD_STATUS.md.
+All addresses, formats and endpoints below were read from official sources on **31 December 2026**. Spendable hasn't made a real payment or card order yet: this workspace can't reach these services. See BUILD_STATUS.md.
+
+**What was checked against live data:** the TokenMessengerV2 contract on Base Sepolia is the one configured here and is in daily use. Its real burn events, a completed forwarded transfer's call data and hook, and Circle's sandbox replies for that transfer and for this route's fee all decode with our code (`tests/fixtures/circle-sandbox.json`). They're other people's test transfers, and none of them went to Solana.
 
 ## Base Sepolia to Solana devnet (Circle CCTP V2)
 
@@ -28,7 +30,7 @@ Circle's [Forwarding Service](https://developers.circle.com/cctp/concepts/forwar
 4. `GET /v2/messages/6?transactionHash=…` gives the attested message. We decode it and compare every field again.
 5. We check the Solana transaction: finalised, no error, uses the nonce account for **this** message, and raises this person's USDC by exactly `amount − feeExecuted`.
 
-`forwardState` isn't described in the pages we could read. Its values (`PENDING`, `CONFIRMED`, `COMPLETE`, `FAILED`) come from Circle's own SDK, `@circle-fin/provider-cctp-v2` 1.14.12.
+The [message reference](https://developers.circle.com/api-reference/cctp/all/get-messages-v2) shows `forwardState` as `PENDING` or `COMPLETE`. Circle's SDK also handles `CONFIRMED` and `FAILED`. While it's `PENDING`, `forwardTxHash` can name a transaction that later gets replaced, so we prefer `destinationMintTxHash`, then look up the transfer's one-time nonce account on Solana. If a named delivery doesn't appear after a few checks, we ask Circle again. `delayReason` is shown to the lead in plain words.
 
 The manual fallback (`scripts/finish-mint.ts`) follows the account order in `receive_message.rs` and `handle_receive_finalized_message.rs` in [circlefin/solana-cctp-contracts](https://github.com/circlefin/solana-cctp-contracts). It simulates before it sends.
 

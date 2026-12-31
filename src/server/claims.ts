@@ -13,6 +13,8 @@ import { AppError, notFound } from "./errors";
 import { providers } from "./providers";
 import { createQuote, feeCap } from "./quotes";
 import type { Person } from "./session";
+import { timelinesFor } from "./timeline";
+import type { TimelineEntry } from "@/domain/timeline";
 
 /* ---------- opening a link ---------- */
 
@@ -93,6 +95,7 @@ export type Claim = {
   attention: string | null;
   status: PaymentStatus;
   attempt: { state: AttemptState; sourceTx: string | null; destinationTx: string | null; forwardState: string | null } | null;
+  timeline: TimelineEntry[];
   receivedNet: string | null;
   usageConsent: boolean;
 };
@@ -148,6 +151,7 @@ export async function getClaim(person: Person, allocationId: string): Promise<Cl
       destinationTx: attempt.destination_tx,
       forwardState: attempt.forward_state,
     },
+    timeline: (await timelinesFor([row.id]))[row.id] ?? [],
     receivedNet: row.received_net_micro,
     usageConsent: consent,
   };

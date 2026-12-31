@@ -11,7 +11,8 @@ import { connectEvm, isRejection, signEvm, switchToBaseSepolia, useEvmWallets } 
 import { connectSolana, useSolanaWallets } from "@/lib/solana-wallet";
 import type { Claim, compareCosts } from "@/server/claims";
 import { Ledger, NetworkMark, Notice, Usdc } from "../ui";
-import { EnvironmentNote, TxLink } from "./bits";
+import { EnvironmentNote } from "./bits";
+import { ReceiptTimeline } from "./receipt-timeline";
 
 type Costs = Json<Awaited<ReturnType<typeof compareCosts>>>;
 
@@ -138,10 +139,7 @@ export function ClaimView({ initial, origin, cards }: { initial: Claim; origin: 
             <p className="mt-1">{said.body}</p>
             {claim.attempt?.forwardState === "failed" && !received && <p className="mt-1">Circle approved it but couldn’t deliver it. The money is safe and can still be delivered.</p>}
           </div>
-          <div className="mt-1 flex flex-wrap gap-x-5">
-            {claim.attempt?.sourceTx && <TxLink chain="base" hash={claim.attempt.sourceTx} environment={claim.environment} label="Base transaction" />}
-            {claim.attempt?.destinationTx && <TxLink chain="solana" hash={claim.attempt.destinationTx} environment={claim.environment} label="Solana transaction" />}
-          </div>
+          <div className="mt-6"><ReceiptTimeline entries={claim.timeline} environment={claim.environment} label="Payment history" /></div>
           {received && claim.chain === "solana" && (
             <div className="mt-6 rounded-md bg-mist p-5">
               {cards ? (

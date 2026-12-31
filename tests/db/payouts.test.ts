@@ -138,6 +138,50 @@ describe("never paying twice", () => {
     expect(await burnCount()).toBe(before + 1);
   });
 
+  it("finds the delivery that landed when Circle’s first one was replaced", async () => {
+    const { guest, wallet } = await ready();
+    h.stack.controls.replacedForward = true;
+    await pay(h, lead, guest);
+    await h.mine(6);
+    await h.payouts.reconcilePayday(lead, guest.paydayId, true);
+    expect(await status(guest.paydayId)).toEqual(["received"]);
+    expect(await received(wallet.address)).toBeGreaterThan(49_000_000n);
+  });
+
+  it("goes back to Circle when a named delivery never appears", async () => {
+    const { guest } = await ready();
+    Object.assign(h.stack.controls, { replacedForward: true, holdForward: true });
+    await pay(h, lead, guest);
+    await h.mine(6);
+    const states = new Set<string>();
+    for (let i = 0; i < 7; i++) {
+      await h.payouts.reconcilePayday(lead, guest.paydayId, true);
+      states.add((await latest(guest.allocationId)).state as string);
+    }
+    expect(states).toEqual(new Set(["delivering", "attested"]));
+    await expect(h.payouts.preparePayment(lead, guest.paydayId, guest.allocationId)).rejects.toMatchObject({ code: "ALREADY_SENT" });
+    Object.assign(h.stack.controls, { replacedForward: false, holdForward: false });
+    for (let i = 0; i < 6; i++) await h.payouts.reconcilePayday(lead, guest.paydayId, true);
+    expect(await status(guest.paydayId)).toEqual(["received"]);
+  });
+
+  it("links a transaction only after checking it", async () => {
+    const { guest } = await ready();
+    h.stack.controls.holdForward = true;
+    const { hash } = await pay(h, lead, guest); // sent, too few confirmations
+    const txs = async () => (await h.paydays.getPaydayForLead(lead, guest.paydayId)).people[0]!.timeline.flatMap((s) => (s.tx ? [s.tx] : []));
+    expect(await txs()).toEqual([{ chain: "base", hash, verified: false }]);
+    await h.mine(6);
+    await h.payouts.reconcilePayday(lead, guest.paydayId, true);
+    expect(await txs()).toEqual([{ chain: "base", hash, verified: true }]);
+    h.stack.controls.holdForward = false;
+    await h.payouts.reconcilePayday(lead, guest.paydayId, true);
+    const claim = await h.claims.getClaim(guest.person, guest.allocationId);
+    expect(claim.timeline.map((s) => s.state)).toEqual(["done", "done", "done", "done", "done"]);
+    expect(claim.timeline.at(-1)).toMatchObject({ micro: claim.receivedNet, tx: { chain: "solana", verified: true } });
+    expect(claim.timeline.every((s) => s.at !== null)).toBe(true);
+  });
+
   it("keeps the money safe and says so when Circle can’t deliver", async () => {
     const { guest } = await ready();
     h.stack.controls.failForward = true;

@@ -8,8 +8,9 @@ import { api, messageOf, shorten } from "@/lib/api";
 import type { LeadPayday, LeadRow } from "@/server/paydays";
 import { PayBar } from "../pay-bar";
 import { NetworkMark, Notice, Usdc } from "../ui";
-import { EnvironmentNote, TxLink } from "./bits";
+import { EnvironmentNote } from "./bits";
 import { PayPanel } from "./pay-panel";
+import { ReceiptTimeline } from "./receipt-timeline";
 
 const MOVING = new Set(["signature_requested", "submitted", "source_confirmed", "attested", "delivering"]);
 
@@ -99,10 +100,12 @@ export function PaydayView({ initial }: { initial: LeadPayday }) {
                 )}
                 {row.attempt?.lastError && row.status !== "received" && <p className="mt-1 text-[0.9375rem] text-moss">Last check: {row.attempt.lastError}</p>}
                 {row.received && <p className="figures mt-1 text-[0.9375rem]">Received {formatUsdc(BigInt(row.received.net))} USDC, checked on the network.</p>}
-                <div className="flex flex-wrap gap-x-5">
-                  {row.attempt?.sourceTx && <TxLink chain="base" hash={row.attempt.sourceTx} environment={payday.environment} label="Base transaction" />}
-                  {row.attempt?.destinationTx && <TxLink chain="solana" hash={row.attempt.destinationTx} environment={payday.environment} label="Solana transaction" />}
-                </div>
+                {row.timeline.length > 0 && (
+                  <details open={row.attempt !== null && row.status !== "received" ? true : undefined}>
+                    <summary className="link min-h-11 content-center">{row.name}’s payment history</summary>
+                    <div className="pt-1 pb-3"><ReceiptTimeline entries={row.timeline} environment={payday.environment} label={`${row.name}’s payment history`} /></div>
+                  </details>
+                )}
 
                 {links[row.id] && <LinkBox url={links[row.id]!} name={row.name} />}
                 {!row.locked && row.status !== "received" && (
