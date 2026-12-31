@@ -21,6 +21,11 @@ $$;
 grant usage on schema auth to anon, authenticated, service_role;
 grant execute on function auth.uid() to anon, authenticated, service_role;
 grant usage on schema public to anon, authenticated, service_role;
+-- Supabase opens every new table, function and sequence to these roles by name. Copied here so that
+-- a migration which forgets to close one fails the tests, not only Supabase’s own security check.
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 
 -- Stand-in for Supabase email codes. Used only with AUTH_PROVIDER=local.
 create table if not exists auth.local_otps (

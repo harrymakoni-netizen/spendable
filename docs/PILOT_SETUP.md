@@ -7,8 +7,9 @@ What's set today, what's missing, and the exact order to switch the pilot on. No
 | Item | Found | How |
 |---|---|---|
 | Vercel settings | Only `SPENDABLE_MODE=demo` and `APP_ORIGIN`. Nothing else is set | Listed names on the project |
-| Supabase project for Spendable | **None exists.** The account has three others, none of them for this app | Listed projects |
-| Database version | Not applicable until the project exists. The code needs version 3 | `SCHEMA_VERSION` in `src/config/schema.ts` |
+| Supabase project for Spendable | **Created 31 December**, US East, free plan. Not connected to the site yet | Listed projects |
+| Database version | 4, which is what the code needs. Tables, indexes, constraints and access rules match the tested local copy | Compared fingerprints of both |
+| Signed-out access | None: no table, function or sequence. Supabase opens new functions by default, which its security check caught and migration 4 closes | Supabase security check, plus a test |
 | Sign-in | Not configured. It uses 6-digit email codes, so there are **no redirect addresses to register** | `src/server/auth.ts` |
 | Vibed sandbox key and webhook | Not set | Vercel settings |
 | Network addresses (RPC) | Not set, so the public ones would be used. They're rate limited | Vercel settings |
@@ -55,11 +56,11 @@ Payouts work without the two Vibed settings. Card controls switch off and say so
 
 Steps 1 to 7 switch on payouts. Steps 8 and 9 add cards.
 
-1. **Create a Supabase project** used only for this pilot. Any region near your testers.
+1. **Create a Supabase project** used only for this pilot. *Done, with all four migrations applied.*
 2. Copy `.env.example` to `.env.local`, then fill in `SPENDABLE_MODE=integration`, `APP_ORIGIN`, `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `CRON_SECRET`.
 3. In Supabase, open **Authentication > Emails**. Put `{{ .Token }}` in both the *Magic link* and *Confirm signup* templates, so people get a code.
 4. In **Authentication > Emails > SMTP settings**, add your own sender. The built-in one only reaches members of your Supabase project.
-5. Run `pnpm db:migrate`, then `pnpm pilot:access add <your email> --staff`, then `pnpm verify:config`. Fix anything marked WRONG or FAILED.
+5. Run `pnpm db:migrate` (it should say it’s already up to date), then `pnpm pilot:access add <your email> --staff`, then `pnpm verify:config`. Fix anything marked WRONG or FAILED.
 6. Add the same settings to Vercel (Production) and redeploy.
 7. Open `/api/health`. `features.payouts` should be `true`. Then sign in on `/paydays/new` with your own email.
 8. In Vibed's developer dashboard, create a **sandbox** key. Add `VIBED_API_KEY`, then set the webhook to `https://<your address>/api/webhooks/vibed`, add `VIBED_WEBHOOK_SECRET`, and redeploy.

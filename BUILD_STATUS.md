@@ -34,12 +34,13 @@ Updated 31 December 2026. Submission closes 7 January 2027, end of day UTC.
 | Live demo at https://spendable-ten.vercel.app | live, simulated numbers | This version, played signed out on 31 December: choice, fee raised to 2.00 and put back, all three paid, 1,198.00 received. `/impact` and `/verify` say "Pilot not connected" |
 | Base Sepolia control payment, Base to Solana devnet, manual delivery | unverified | `docs/TESTNET_RUNBOOK.md` |
 | Vibed sandbox order, readback, freeze, webhook from Vibed | unverified | `docs/INTEGRATIONS.md`, "Prove it" |
-| Supabase sign-in and hosted database | unverified | `docs/PILOT_SETUP.md` |
+| Hosted database | created, not connected to the site | Supabase project with all four migrations, matching the tested copy. No people in it |
+| Supabase sign-in | unverified | `docs/PILOT_SETUP.md` |
 | MetaMask, Phantom, Solflare | unverified | Only injected test wallets have been used |
 
 ## Last full run
 
-`pnpm check` in a clean clone with no settings: **exit 0**. Lint and types clean, 178 unit and integration tests passed, production build passed, 42 browser tests passed. Three browser tests were **skipped on purpose**: the phone run skips the all-sizes pass and the QR code test, and the desktop run skips the phone-button test. `pnpm audit --prod`: no known vulnerabilities. `SPENDABLE_MODE=production` refuses to serve.
+`pnpm check`: **exit 0**, first in a clean clone with no settings, then again after migration 4 was added. Lint and types clean, 179 unit and integration tests passed, production build passed, 42 browser tests passed. Three browser tests were **skipped on purpose**: the phone run skips the all-sizes pass and the QR code test, and the desktop run skips the phone-button test. `pnpm audit --prod`: no known vulnerabilities. `SPENDABLE_MODE=production` refuses to serve.
 
 ## Sprint log, 31 December 2026
 
@@ -69,7 +70,7 @@ Updated 31 December 2026. Submission closes 7 January 2027, end of day UTC.
 
 ## Three highest-priority items
 
-1. **Connect the pilot.** `docs/PILOT_SETUP.md`, steps 1 to 7. Without it nobody can use the product. Step 1 is blocked: the Supabase account is at its limit of two active free projects, so one has to be paused first.
+1. **Connect the pilot.** `docs/PILOT_SETUP.md`, steps 1 to 7. Without it nobody can use the product. Step 1 is done. The rest needs the database password, email settings and Vercel settings, which only the account holder can enter.
 2. **Make the first real transfers.** `docs/TESTNET_RUNBOOK.md`. Needs a throwaway wallet and faucet funds.
 3. **Prove Vibed.** A sandbox key, then `pnpm verify:card --order` and a test event from their dashboard.
 

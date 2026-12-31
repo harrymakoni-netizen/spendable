@@ -68,6 +68,17 @@ describe("who can see what", () => {
     expect((await visible(otherLead, "allocations")).some((r) => r.id === guest!.allocationId)).toBe(false);
   });
 
+  it("gives someone signed out no table, function or sequence at all", async () => {
+    const open = await h.sql<{ name: string }[]>`
+      select c.oid::regclass::text as name from pg_class c where c.relnamespace = 'public'::regnamespace
+        and ((c.relkind = 'r' and has_table_privilege('anon', c.oid, 'select, insert, update, delete, truncate, references, trigger'))
+          or (c.relkind = 'S' and has_sequence_privilege('anon', c.oid, 'usage, select, update')))
+      union all
+      select p.oid::regprocedure::text from pg_proc p left join pg_depend d on d.objid = p.oid and d.deptype = 'e'
+        where p.pronamespace = 'public'::regnamespace and d.objid is null and has_function_privilege('anon', p.oid, 'execute')`;
+    expect(open.map((row) => row.name)).toEqual([]);
+  });
+
   it("gives signed-in people no way to write, and strangers nothing at all", async () => {
     await expect(h.db.asUser(lead.id, (tx) => tx`update public.allocations set gross_micro = 1`)).rejects.toThrow(/permission denied/);
     await expect(h.db.asUser(lead.id, (tx) => tx`select token_hash from public.invites`)).rejects.toThrow(/permission denied/);

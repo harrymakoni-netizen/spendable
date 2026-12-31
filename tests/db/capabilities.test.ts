@@ -56,7 +56,7 @@ describe("what this server can do", () => {
     await h.sql`update spendable_internal.schema_version set version = 1`;
     const seen = await cap.capabilities();
     expect(seen).toEqual({ example: true, payouts: false, cards: false, environment: "local_stack", state: "unavailable" });
-    await h.sql`update spendable_internal.schema_version set version = 3`;
+    await h.sql`update spendable_internal.schema_version set version = 4`;
   });
 
   it("gives the full report to staff and hides it from everyone else", async () => {
@@ -79,14 +79,17 @@ describe("what this server can do", () => {
     expect(report).toMatchObject({ "Database connection": "ok", "Database version": "ok", "Row level security": "ok", "Base Sepolia": "ok", "Vibed prices": "ok", "Vibed webhook, received from Vibed": "failed" });
   });
 
-  it("can undo and redo the newest migration", async () => {
-    const file = "20261231000300_evidence.sql";
+  it("can undo and redo the last two migrations", async () => {
+    const [evidence, closed] = ["20261231000300_evidence.sql", "20261231000400_close_defaults.sql"];
+    const run = async (folder: "down" | "migrations", file: string) => h.sql.unsafe(readFileSync(`supabase/${folder}/${file}`, "utf8"));
     const columns = async () => (await h.sql`select 1 from information_schema.columns where table_schema = 'public' and column_name in ('public_proof_consent_at', 'completed_at')`).length;
     expect(await columns()).toBe(2);
-    await h.sql.unsafe(readFileSync(`supabase/down/${file}`, "utf8"));
+    await run("down", closed);
+    await run("down", evidence);
     expect(await columns()).toBe(0);
     expect((await cap.capabilities()).state).toBe("unavailable");
-    await h.sql.unsafe(readFileSync(`supabase/migrations/${file}`, "utf8"));
+    await run("migrations", evidence);
+    await run("migrations", closed);
     expect(await columns()).toBe(2);
     cap.forgetCapabilities();
     expect((await cap.capabilities()).state).toBe("open");
