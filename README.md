@@ -8,6 +8,10 @@ Built for the Vibed Hackathon, track *Bring users to Solana*. Test networks only
 
 ## Try it
 
+Live demo: https://spendable-ten.vercel.app/demo
+
+Or run it yourself:
+
 ```bash
 pnpm install
 pnpm dev

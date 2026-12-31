@@ -21,6 +21,7 @@ States: implemented locally, provider verified, blocked, deferred.
 | 31 Dec | Local signed webhook over HTTP: accepted, duplicate, refused | Implemented locally | Run with `curl` against `pnpm local`: 200, 200 duplicate, 401 |
 | 31 Dec | Layout at 360, 390, 768 and 1440px, WCAG 2.2 AA automated checks | Implemented locally | `inspect()` in `tests/e2e/helpers.ts`; screenshots reviewed by eye |
 | 31 Dec | Fresh clone, no secrets | Implemented locally | `pnpm install --frozen-lockfile`, `pnpm check`, exit 0 |
+| 31 Dec | Demo-only site on Vercel | Provider verified | https://spendable-ten.vercel.app, opened signed out. Example played from choice to result, `/api/health` says `demo` and `mainnet: false` |
 | | Base Sepolia to Solana devnet payment | **Blocked** | Needs test funds and a throwaway key: `pnpm verify:route` |
 | | Base Sepolia control payment | **Blocked** | Same: `pnpm verify:route --network base` |
 | | Vibed sandbox order | **Blocked** | Needs a `vbd_test_` key: `pnpm verify:card --order` |
@@ -58,7 +59,7 @@ States: implemented locally, provider verified, blocked, deferred.
 ## Next steps, in order
 
 1. Apply to the hackathon if you haven't. Applications close **31 December**.
-2. Deploy the demo (docs/RELEASE.md, option A).
+2. Add https://spendable-ten.vercel.app to the hackathon submission. The demo is live, and pushes to `main` redeploy it.
 3. Get test USDC and Base Sepolia ETH into a throwaway wallet, set `VERIFY_BASE_SEPOLIA_KEY`, and run `pnpm verify:config`.
 4. `pnpm verify:route --to <base wallet> --network base --amount 1 --send`
 5. `pnpm verify:route --to <solana wallet> --amount 5 --send`
