@@ -32,6 +32,11 @@ const key = process.env.VERIFY_BASE_SEPOLIA_KEY as Hex | undefined;
 const base = createBaseProvider({ rpcUrl: config.baseRpcUrl, minConfirmations: 5 });
 const circle = createCircleProvider({ baseUrl: config.irisUrl, speed: config.CCTP_SPEED });
 const solana = createSolanaProvider({ rpcUrl: config.solanaRpcUrl });
+/** Evidence says what it is. A run against local stand-ins can never be saved as a testnet result. */
+const label = config.environment === "testnet" ? "verified testnet" : "local simulation";
+const local = config.environment !== "testnet";
+const baseLink = (hash: string) => (local ? `${hash} (local, not on an explorer)` : NETWORKS.base.explorerTx(hash));
+const solanaLink = (signature: string) => (local ? `${signature} (local, not on an explorer)` : NETWORKS.solana.explorerTx(signature));
 const pendingFile = path.join(ROOT, ".local", "verify-route-pending.json");
 
 if (!key || !/^0x[0-9a-fA-F]{64}$/.test(key)) stop("Put a throwaway test key in .env.local as VERIFY_BASE_SEPOLIA_KEY. Don’t use a wallet that holds real funds.");
@@ -88,7 +93,7 @@ async function main() {
     const call = calls.for(expected);
     hash = await wallet.sendTransaction({ to: call.to, data: call.data });
     writeFileSync(pendingFile, JSON.stringify({ ...pending, hash }));
-    console.info(`Sent on Base Sepolia: ${NETWORKS.base.explorerTx(hash)}`);
+    console.info(`Sent on Base Sepolia: ${baseLink(hash)}`);
   }
 
   for (;;) {
@@ -103,7 +108,7 @@ async function main() {
   console.info("Base transaction checked: right token, sender, recipient and amount.");
   if (expected.kind === "transfer") {
     rmSync(pendingFile, { force: true });
-    return console.info(`Saved ${saveEvidence("base-control", { environment: "testnet", kind: "base transfer", hash, amount, explorer: NETWORKS.base.explorerTx(hash) })}`);
+    return console.info(`Saved ${saveEvidence("base-control", { label, environment: config.environment, kind: "base transfer", hash, amount, explorer: baseLink(hash) })}`);
   }
 
   const owner = parseSolanaAddress(to);
@@ -121,13 +126,13 @@ async function main() {
       continue;
     }
     const mint = await solana.verifyMint(destination, { owner, usdcAccount: await usdcAccountFor(owner), amount: net, nonce: reply.message.nonce });
-    if (mint.state === "failed" || mint.state === "mismatch") stop(`The Solana delivery needs a look: ${mint.state === "mismatch" ? mint.reason : "it failed"}. ${NETWORKS.solana.explorerTx(destination)}`);
+    if (mint.state === "failed" || mint.state === "mismatch") stop(`The Solana delivery needs a look: ${mint.state === "mismatch" ? mint.reason : "it failed"}. ${solanaLink(destination)}`);
     if (mint.state !== "finalized") { await wait(4_000); continue; }
     rmSync(pendingFile, { force: true });
-    console.info(`\nReceived ${formatUsdc(mint.amount)} USDC on Solana devnet, finalised: ${NETWORKS.solana.explorerTx(destination)}`);
+    console.info(`\nReceived ${formatUsdc(mint.amount)} USDC on Solana devnet, finalised: ${solanaLink(destination)}`);
     return console.info(`Saved ${saveEvidence("base-to-solana", {
-      environment: "testnet", kind: "cctp v2 with forwarding", sourceHash: hash, destinationSignature: destination, gross: expected.amount, net: mint.amount, fee: expected.amount - mint.amount,
-      nonce: reply.message.nonce, seconds: Math.round((Date.now() - started) / 1000), explorers: [NETWORKS.base.explorerTx(hash), NETWORKS.solana.explorerTx(destination)],
+      label, environment: config.environment, kind: "cctp v2 with forwarding", sourceHash: hash, destinationSignature: destination, gross: expected.amount, net: mint.amount, fee: expected.amount - mint.amount,
+      nonce: reply.message.nonce, seconds: Math.round((Date.now() - started) / 1000), explorers: [baseLink(hash), solanaLink(destination)],
     })}`);
   }
 }

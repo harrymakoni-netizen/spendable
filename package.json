@@ -25,6 +25,7 @@
     "verify:config": "tsx scripts/verify-config.ts",
     "verify:route": "tsx scripts/verify-route.ts",
     "verify:card": "tsx scripts/verify-card.ts",
+    "verify:webhook": "tsx scripts/verify-webhook.ts",
     "verify:finish-mint": "tsx scripts/finish-mint.ts",
     "preview:file": "tsx scripts/build-preview.ts"
   },

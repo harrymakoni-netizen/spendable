@@ -199,7 +199,7 @@ test("Maya sees her receipt and loads a sandbox card the lead can’t see", asyn
   await maya.getByRole("button", { name: "Freeze card" }).click();
   await expect(maya.getByText("Card frozen.")).toBeVisible();
   await maya.getByRole("button", { name: "Test a $12.50 purchase" }).click();
-  await expect(maya.getByText("Declined: Card is frozen")).toBeVisible();
+  await expect(maya.getByText("Declined by Vibed: Card is frozen")).toBeVisible();
   await expect(maya.getByText("$87.50")).toBeVisible();
   await inspect(maya, "live-10-card");
   await lead.goto("/card");

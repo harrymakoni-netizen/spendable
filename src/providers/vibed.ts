@@ -4,6 +4,10 @@ import { decimalToUnits } from "@/domain/money";
 import type { CardPricing } from "@/domain/quote";
 import { ProviderError } from "./errors";
 
+/** Shop names we send to the sandbox, so its activity list shows which declines were ours. */
+export const TEST_SHOP = "Spendable test shop";
+export const REQUESTED_DECLINE = "Spendable requested decline";
+
 const amount = z.union([z.number(), z.string()]);
 
 const Pricing = z.object({
@@ -30,6 +34,7 @@ const Payment = z.object({
   pay_currency: z.string().nullish(),
   pay_network: z.string().nullish(),
   received_usdc: amount.nullish(),
+  client_ref: z.string().nullish(),
   expires_at: z.union([z.string(), z.number()]).nullish(),
 });
 
@@ -75,6 +80,7 @@ export type VibedPayment = {
   payAmountMicro: bigint | null;
   receivedMicro: bigint | null;
   expiresAt: string | null;
+  clientRef: string | null;
 };
 export type VibedCard = {
   id: string;
@@ -89,6 +95,9 @@ export type VibedTransaction = {
   description: string;
   amountCents: bigint;
   status: string;
+  declined: boolean;
+  /** We asked the sandbox to decline this one, so it says nothing about how the card behaves. */
+  declineRequested: boolean;
   declineReason: string | null;
   date: string | null;
 };
@@ -158,6 +167,7 @@ export function createVibedProvider(options: { baseUrl: string; apiKey: string |
     payAmountMicro: raw.pay_amount == null ? null : decimalToUnits(raw.pay_amount, 6),
     receivedMicro: raw.received_usdc == null ? null : decimalToUnits(raw.received_usdc, 6),
     expiresAt: raw.expires_at == null ? null : new Date(raw.expires_at).toISOString(),
+    clientRef: raw.client_ref ?? null,
   });
 
   const id = (value: string) => encodeURIComponent(value);
@@ -222,6 +232,8 @@ export function createVibedProvider(options: { baseUrl: string; apiKey: string |
         description: (entry.description ?? "Card purchase").slice(0, 80),
         amountCents: centsUnsigned(entry.amount_usd),
         status: entry.status,
+        declined: /declin|fail|reject/i.test(entry.status) || Boolean(entry.decline_reason),
+        declineRequested: entry.description === REQUESTED_DECLINE,
         declineReason: entry.decline_reason?.slice(0, 120) ?? null,
         date: entry.date ?? null,
       }));
@@ -231,10 +243,10 @@ export function createVibedProvider(options: { baseUrl: string; apiKey: string |
       await call("POST", `/api/v1/cards/${id(cardId)}/${frozen ? "freeze" : "unfreeze"}`, { body: {}, key: operationKey });
     },
 
-    async simulatePurchase(cardId: string, input: { amountCents: bigint; merchant: string; outcome: "approved" | "declined"; operationKey: string }) {
+    async simulatePurchase(cardId: string, input: { amountCents: bigint; outcome: "approved" | "declined"; operationKey: string }) {
       const amountUsd = Number(`${input.amountCents / 100n}.${(input.amountCents % 100n).toString().padStart(2, "0")}`);
       await call("POST", `/api/v1/sandbox/cards/${id(cardId)}/transactions`, {
-        body: { amount_usd: amountUsd, merchant: input.merchant, outcome: input.outcome },
+        body: { amount_usd: amountUsd, merchant: input.outcome === "declined" ? REQUESTED_DECLINE : TEST_SHOP, outcome: input.outcome },
         key: input.operationKey,
       });
     },
@@ -285,17 +297,19 @@ const Envelope = z.object({
   id: z.string().min(1).max(200),
   type: z.string().min(1).max(80),
   created_at: z.union([z.string(), z.number()]).nullish(),
+  livemode: z.boolean().nullish(),
   data: z
     .object({
+      livemode: z.boolean().nullish(),
       card_id: z.string().max(200).nullish(),
       client_ref: z.string().max(200).nullish(),
-      payment: z.object({ id: z.string().max(200).nullish(), card_id: z.string().max(200).nullish() }).nullish(),
+      payment: z.object({ id: z.string().max(200).nullish(), card_id: z.string().max(200).nullish(), client_ref: z.string().max(200).nullish(), livemode: z.boolean().nullish() }).nullish(),
       payment_id: z.string().max(200).nullish(),
     })
     .nullish(),
 });
 
-export type SafeVibedEvent = { id: string; type: string; createdAt: string | null; paymentId: string | null; cardId: string | null };
+export type SafeVibedEvent = { id: string; type: string; createdAt: string | null; paymentId: string | null; cardId: string | null; orderId: string | null; sandbox: boolean | null };
 
 /** Keeps identifiers only. Codes, names, emails and merchant details are dropped here. */
 export function toSafeEvent(json: unknown): SafeVibedEvent | null {
@@ -303,11 +317,16 @@ export function toSafeEvent(json: unknown): SafeVibedEvent | null {
   if (!parsed.success) return null;
   const { id, type, created_at, data } = parsed.data;
   const date = created_at == null ? null : new Date(created_at);
+  const marks = [parsed.data.livemode, data?.livemode, data?.payment?.livemode].filter((m) => m != null);
+  const ref = data?.payment?.client_ref ?? data?.client_ref ?? "";
   return {
     id,
     type,
     createdAt: date && !Number.isNaN(date.getTime()) ? date.toISOString() : null,
     paymentId: data?.payment?.id ?? data?.payment_id ?? null,
     cardId: data?.card_id ?? data?.payment?.card_id ?? null,
+    // Our own order number, which we attached when ordering. Covers an event that beats the order’s reply.
+    orderId: /^order_[0-9a-f-]{36}$/.test(ref) ? ref.slice(6) : null,
+    sandbox: marks.length === 0 ? null : marks.every((m) => m === false),
   };
 }

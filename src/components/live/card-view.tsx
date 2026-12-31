@@ -4,12 +4,21 @@ import { useCallback, useEffect, useState } from "react";
 import { centsToMicro, formatCents, formatUsdc, parseCents } from "@/domain/money";
 import { quoteCard } from "@/domain/quote";
 import { api, messageOf, type Json } from "@/lib/api";
-import type { getCardPage } from "@/server/cards";
+import type { getCardPage, PurchaseResult } from "@/server/cards";
 import { Ledger, Notice, Usd, Usdc } from "../ui";
 import { VirtualCard } from "../virtual-card";
+import { When } from "./receipt-timeline";
+import Link from "next/link";
 
 type Data = Json<Awaited<ReturnType<typeof getCardPage>>>;
 type Order = Data["orders"][number];
+
+function said(result: PurchaseResult, frozen: boolean): string {
+  if (result.decision === "not_listed") return "Vibed accepted the request but hasn’t listed the purchase yet. Check the balance again in a moment.";
+  if (result.requestedDecline) return result.decision === "declined" ? "Declined, because you asked the sandbox to decline it. The balance didn’t change." : "You asked for a decline, but Vibed approved it.";
+  if (result.decision === "declined") return `Vibed declined it${result.reason ? `: ${result.reason.replace(/\.$/, "")}` : ""}. The balance didn’t change.`;
+  return frozen ? "The card is frozen, but Vibed’s sandbox still approved this. We show what it really did." : "Vibed approved it, and the balance was read back.";
+}
 
 const ORDER_TEXT: Record<Order["status"], string> = {
   creating: "Being created. If this doesn’t change, check it again. It won’t be ordered twice.",
@@ -54,6 +63,11 @@ export function CardView({ initial }: { initial: Data }) {
     }
   }
 
+  const buy = (outcome: "approved" | "declined") => {
+    const requestId = crypto.randomUUID();
+    void run(async () => said(await api<PurchaseResult>(`card/${card!.id}/purchase`, { body: { outcome, requestId } }), card!.frozen));
+  };
+
   let quote: ReturnType<typeof quoteCard> | null = null;
   let amountProblem: string | null = null;
   if (pricing) {
@@ -94,9 +108,11 @@ export function CardView({ initial }: { initial: Data }) {
                 <button type="button" className="btn btn-secondary" disabled={busy} aria-pressed={card.frozen} onClick={() => void run(async () => { await api(`card/${card.id}/freeze`, { body: { frozen: !card.frozen } }); return card.frozen ? "Card unfrozen." : "Card frozen."; })}>
                   {card.frozen ? "Unfreeze card" : "Freeze card"}
                 </button>
-                <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void run(async () => { await api(`card/${card.id}/purchase`, { body: { outcome: "approved" } }); })}>Test a $12.50 purchase</button>
+                <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => buy("approved")}>Test a $12.50 purchase</button>
+                <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => buy("declined")}>Ask for a declined one</button>
                 <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void run(async () => { await api(`card/${card.id}/refresh`); return "Balance checked."; })}>Check balance</button>
               </div>
+              <p className="mt-3 text-[0.9375rem] text-moss">Balance read from Vibed <When iso={card.syncedAt} />.</p>
               <h2 className="mt-8 text-xl">Purchases</h2>
               {data.transactions === null ? (
                 <p className="mt-2">Vibed’s card activity isn’t available right now. Check the balance again in a minute.</p>
@@ -106,8 +122,8 @@ export function CardView({ initial }: { initial: Data }) {
                 <ul className="mt-2 rows">
                   {data.transactions.map((t) => (
                     <li key={t.id} className="flex justify-between gap-4  py-2.5">
-                      <span>{t.description}{t.status === "declined" && <span className="block text-[0.9375rem] text-brick">Declined{t.declineReason ? `: ${t.declineReason}` : ""}</span>}</span>
-                      <Usd cents={BigInt(t.amountCents)} className={t.status === "declined" ? "line-through" : ""} />
+                      <span>{t.description}{t.declined && <span className="block text-[0.9375rem] text-brick">{t.declineRequested ? "Declined because you asked for it" : `Declined by Vibed${t.declineReason ? `: ${t.declineReason}` : ""}`}</span>}</span>
+                      <Usd cents={BigInt(t.amountCents)} className={t.declined ? "line-through" : ""} />
                     </li>
                   ))}
                 </ul>
@@ -156,10 +172,12 @@ export function CardView({ initial }: { initial: Data }) {
                     ...(card ? [] : [{ label: "New card", value: <Usd cents={quote.issueCents} /> }]),
                     { label: "Load fee", value: <Usd cents={quote.loadFeeCents} /> },
                     { label: "Estimated total", value: <Usd cents={quote.totalCents} />, strong: true, note: "Vibed confirms the exact amount next." },
+                    ...(data.receivedUsdc && BigInt(data.receivedUsdc) >= centsToMicro(quote.totalCents) ? [{ label: "Would stay in your wallet", value: <Usdc micro={BigInt(data.receivedUsdc) - centsToMicro(quote.totalCents)} />, note: "If this were real money. In this test nothing leaves your wallet." }] : []),
                   ]}
                 />
               )}
               <button type="submit" className="btn btn-primary w-full sm:w-fit" disabled={busy || !quote || !data.configured}>{busy ? "One moment" : "Get the exact price"}</button>
+              {!card && <p className="text-[0.9375rem]">Don’t want one? <Link href="/claim/open" className="link inline-flex min-h-11 items-center">Skip the card</Link></p>}
             </form>
           )}
 

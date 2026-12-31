@@ -61,12 +61,28 @@ Sources: [docs](https://vibed.cards/developers/docs), [OpenAPI](https://vibed.ca
 - **Idempotency** is documented for POSTs with `Idempotency-Key`. Each order keeps one key for life. `pnpm verify:card --order` checks that repeating it returns the same order.
 - **Sandbox only.** The key must start with `vbd_test_`, and any payment or card reply without `livemode: false` is refused.
 - **Never requested:** `?reveal=true`, one-time codes, wallet codes. The database holds the last four digits and balance.
-- **Webhooks:** `X-Vibed-Signature` is hex HMAC-SHA256 of the raw body. We check it before parsing, save identifiers only, then read the current state from Vibed. Event order doesn't matter.
+- **Webhooks:** `X-Vibed-Signature` is hex HMAC-SHA256 of the raw body. We check it before parsing, refuse anything live or with no sandbox mark (`livemode: false` or `x-vibed-test: 1`), save identifiers only, then read the current state from Vibed. Event order doesn't matter, and an event that beats the order's own reply is matched by our order number.
+- **Ownership:** a reply that names another order's `client_ref` changes nothing. A card belongs to the first person it was issued to.
+- **Quotas:** Vibed pauses a card type after three refused orders in ten minutes and issues about 100 cards a day. We stop at two refusals, 40 new cards a day, 12 loads per person a day and $500 a load.
+- **Declines:** one we asked the sandbox for is labelled "Declined because you asked for it". "Declined by Vibed" is only used when Vibed decided. If the sandbox approves a purchase on a frozen card, the page says so.
+
+### Prove it with your own sandbox key
+
+```bash
+pnpm verify:config          # key accepted, prices readable
+pnpm verify:card            # prices only
+pnpm verify:card --order    # order, simulated payment, readback, purchase, two kinds of decline, freeze, second load
+pnpm verify:webhook         # events we sign ourselves. Not proof that Vibed has called you
+```
+
+Then press **Send test event** in Vibed's dashboard and run `pnpm verify:config` again. "Vibed webhook, received from Vibed" should show a time. Files saved in `evidence/` hold shortened references only, and say "local simulation" unless they came from the real sandbox.
+
+No public address yet? Vibed can't reach `localhost`, so deploy with the settings in PILOT_SETUP.md first. Orders still complete without webhooks, because the page and the schedule both ask Vibed directly.
 
 ### Open questions for Vibed
 
 1. The docs don't say outright that **online** cards work in the sandbox. `verify:card --order` answers this.
-2. The sandbox endpoints are in the docs but not in the OpenAPI file.
+2. The sandbox endpoints are in the docs but not in the OpenAPI file. The docs don't say whether a frozen card blocks a sandbox purchase.
 3. No webhook retry policy is published, so we also check open orders on a schedule.
 4. Customer refunds aren't described, so the app never promises one.
 

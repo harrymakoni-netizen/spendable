@@ -56,12 +56,14 @@ export type Controls = {
   /** Accept an order but lose the reply, like a timeout after the write. */
   vibedDropCreateReply: boolean;
   /** Payments stay at this status after the sandbox pay call. */
+  /** Refuse new orders outright, like a paused card type. */
+  vibedRefuse: boolean;
   vibedStickAt: null | "paid" | "processing" | "underpaid" | "failed" | "expired";
 };
 
 const DEFAULTS: Controls = {
   holdAttestation: false, holdForward: false, failForward: false, replacedForward: false, holdFinality: false, misdeliver: false, forwardFee: 512_400,
-  circleDown: false, vibedDown: false, vibedDropCreateReply: false, vibedStickAt: null,
+  circleDown: false, vibedDown: false, vibedDropCreateReply: false, vibedRefuse: false, vibedStickAt: null,
 };
 
 function compile(): { usdc: Hex; messenger: Hex } {
@@ -301,7 +303,7 @@ export async function startProviders(options: { ports?: Ports; webhook?: { url: 
 
   const usd = (cents: number) => Math.round(cents) / 100;
   const paymentBody = (p: Payment) => ({
-    id: p.id, object: "payment", livemode: false, status: p.status, purpose: p.type, card_type: "online", card_id: p.card_id, amount_usd: usd(p.amount),
+    id: p.id, object: "payment", livemode: false, status: p.status, purpose: p.type, card_type: "online", card_id: p.card_id, client_ref: p.client_ref, amount_usd: usd(p.amount),
     price_usd: usd(p.price), fee_usd: usd(p.fee), pay_amount: usd(p.price), pay_currency: "USDC", pay_network: "solana", pay_address: "SANDBOX_DO_NOT_PAY",
     received_usdc: ["paid", "processing", "completed"].includes(p.status) ? usd(p.price) : p.status === "underpaid" ? usd(p.price - 100) : null,
     expires_at: new Date(Date.now() + 86_400_000).toISOString(),
@@ -309,7 +311,7 @@ export async function startProviders(options: { ports?: Ports; webhook?: { url: 
 
   async function webhook(type: string, data: unknown, id = `evt_${randomUUID()}`) {
     if (!options.webhook) return;
-    const body = JSON.stringify({ id, type, created_at: new Date().toISOString(), data });
+    const body = JSON.stringify({ id, type, livemode: false, created_at: new Date().toISOString(), data });
     await fetch(options.webhook.url, {
       method: "POST",
       headers: { "content-type": "application/json", "x-vibed-event": type, "x-vibed-test": "1", "x-vibed-signature": createHmac("sha256", options.webhook.secret).update(body).digest("hex") },
@@ -330,9 +332,11 @@ export async function startProviders(options: { ports?: Ports; webhook?: { url: 
     const parts = url.pathname.replace("/api/v1/", "").split("/");
     const key = request.headers["idempotency-key"] as string | undefined;
 
+    if (route === "GET /api/v1/balance") return { status: 200, body: { balance_usd: 1000, livemode: false } };
     if (route === "POST /api/v1/payments") {
       if (key && seenKeys.has(key)) return { status: 200, body: paymentBody(payments.get(seenKeys.get(key)!)!) };
       const amount = Math.round(Number(input.amount_usd) * 100);
+      if (controls.vibedRefuse) return { status: 402, body: { error: { code: "INSUFFICIENT_BALANCE" } } };
       if (!(amount >= 500)) return { status: 400, body: { error: { code: "BAD_AMOUNT" } } };
       const isCard = input.type === "card";
       if (!isCard && !cards.has(String(input.card_id))) return { status: 404, body: { error: { code: "CARD_NOT_FOUND" } } };
@@ -382,10 +386,12 @@ export async function startProviders(options: { ports?: Ports; webhook?: { url: 
       return { status: 200, body: { id: card.id, status: card.status, livemode: false } };
     }
     if (parts[0] === "sandbox" && parts[3] === "transactions") {
+      if (key && seenKeys.has(key)) return { status: 200, body: { ok: true, livemode: false } };
+      if (key) seenKeys.set(key, "purchase");
       const amount = Math.round(Number(input.amount_usd) * 100);
       const declined = input.outcome === "declined" || card.status === "frozen" || amount > card.cents;
       if (!declined) card.cents -= amount;
-      card.tx.push({ id: randomUUID(), description: String(input.merchant), amount_usd: usd(amount), status: declined ? "declined" : "approved", decline_reason: declined ? (card.status === "frozen" ? "Card is frozen" : "Declined in sandbox") : null, date: new Date().toISOString() });
+      card.tx.push({ id: randomUUID(), description: String(input.merchant), amount_usd: usd(amount), status: declined ? "declined" : "success", decline_reason: declined ? (card.status === "frozen" ? "Card is frozen" : "Declined in sandbox") : null, date: new Date().toISOString() });
       return { status: 200, body: { ok: true, livemode: false } };
     }
     if (parts[0] === "sandbox" && parts[3] === "activate") return { status: 200, body: { ok: true, livemode: false } };

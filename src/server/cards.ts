@@ -83,6 +83,7 @@ export async function createOrder(person: Person, input: z.infer<typeof NewOrder
   if (credit < pricing.minLoadCents) {
     throw new AppError(422, "BELOW_MINIMUM", `The smallest load for this card is $${pricing.minLoadCents / 100n}.${(pricing.minLoadCents % 100n).toString().padStart(2, "0")}.`);
   }
+  await protectSandbox(person);
   if (credit > 50_000n) throw new AppError(422, "OVER_TEST_LIMIT", "Test loads are limited to $500 so the shared sandbox balance lasts.");
 
   let order: OrderRow;
@@ -116,6 +117,22 @@ export async function createOrder(person: Person, input: z.infer<typeof NewOrder
   return { id: order.id };
 }
 
+/**
+ * Vibed pauses a card type after three refused orders in ten minutes, and issues
+ * about 100 new cards a day across everyone. Stop well before either.
+ */
+async function protectSandbox(person: Person): Promise<void> {
+  const [row] = await db()<{ refused: number; new_cards: number; mine: number }[]>`
+    select
+      (count(*) filter (where status = 'failed' and provider_payment_id is null and created_at > now() - interval '10 minutes'))::int as refused,
+      (count(*) filter (where purpose = 'card'))::int as new_cards,
+      (count(*) filter (where user_id = ${person.id}))::int as mine
+    from public.card_orders where created_at > now() - interval '24 hours' and environment = ${env().environment}`;
+  if (row!.refused >= 2) throw new AppError(503, "CARDS_RESTING", "Vibed refused the last few test orders, so we’re pausing for ten minutes. Nothing was charged.");
+  if (row!.new_cards >= 40) throw new AppError(503, "CARDS_FULL", "The pilot has used its test cards for today. Your payment isn’t affected.");
+  if (row!.mine >= 12) throw new AppError(429, "SLOW_DOWN", "That’s enough test loads for one day.");
+}
+
 async function loadOrder(id: string): Promise<OrderRow | undefined> {
   const [row] = await db()<OrderRow[]>`select * from public.card_orders where id = ${id}`;
   return row;
@@ -145,6 +162,9 @@ export async function syncOrder(orderId: string): Promise<void> {
         creditCents: BigInt(order.credit_cents),
         cardId: card?.provider_card_id ?? null,
       });
+    }
+    if (payment.clientRef && payment.clientRef !== `order_${order.id}`) {
+      throw new ProviderError("vibed", "OTHER_ORDER", "Vibed answered about a different order, so nothing was changed.", true);
     }
     let cardRef = order.card_id;
     if (payment.status === "completed") {
@@ -223,18 +243,24 @@ export async function setCardFrozen(person: Person, cardId: string, frozen: bool
   await syncCard(person.id, card.provider_card_id);
 }
 
-export const TestPurchase = z.object({ outcome: z.enum(["approved", "declined"]) }).strict();
+export const TestPurchase = z.object({ outcome: z.enum(["approved", "declined"]), requestId: z.uuid() }).strict();
 
-export async function testPurchase(person: Person, cardId: string, outcome: "approved" | "declined"): Promise<void> {
+export type PurchaseResult = { decision: "approved" | "declined" | "not_listed"; requestedDecline: boolean; reason: string | null };
+
+/**
+ * A pretend purchase. The answer comes from Vibed’s own activity list, not from
+ * what we asked for, so a frozen card only counts as blocked if Vibed blocked it.
+ */
+export async function testPurchase(person: Person, cardId: string, input: z.infer<typeof TestPurchase>): Promise<PurchaseResult> {
   const card = await ownCard(person, cardId);
   await rateLimit(`card-test:${person.id}`, 20, 3_600);
-  await providers().vibed.simulatePurchase(card.provider_card_id, {
-    amountCents: 1_250n,
-    merchant: "Spendable test shop",
-    outcome,
-    operationKey: crypto.randomUUID(),
-  });
+  const { vibed } = providers();
+  const seen = new Set((await vibed.getTransactions(card.provider_card_id)).map((t) => t.id));
+  // The browser’s own number for this press. A double click or a retry can’t become two purchases.
+  await vibed.simulatePurchase(card.provider_card_id, { amountCents: 1_250n, outcome: input.outcome, operationKey: `${card.id}:${input.requestId}` });
+  const fresh = (await vibed.getTransactions(card.provider_card_id)).find((t) => !seen.has(t.id));
   await syncCard(person.id, card.provider_card_id);
+  return { decision: !fresh ? "not_listed" : fresh.declined ? "declined" : "approved", requestedDecline: input.outcome === "declined", reason: fresh?.declineReason ?? null };
 }
 
 export async function activateCard(person: Person, cardId: string): Promise<void> {
@@ -245,9 +271,11 @@ export async function activateCard(person: Person, cardId: string): Promise<void
 }
 
 /** Orders and cards named by a webhook, always re-read from Vibed rather than trusted from the event. */
-export async function syncFromProvider(ids: { paymentId: string | null; cardId: string | null }): Promise<void> {
-  if (ids.paymentId) {
-    const [order] = await db()<{ id: string }[]>`select id from public.card_orders where provider_payment_id = ${ids.paymentId}`;
+export async function syncFromProvider(ids: { paymentId: string | null; cardId: string | null; orderId?: string | null }): Promise<void> {
+  if (ids.paymentId || ids.orderId) {
+    const [order] = await db()<{ id: string }[]>`
+      select id from public.card_orders where provider_payment_id = ${ids.paymentId}
+        or (id = ${ids.orderId ?? null} and (provider_payment_id is null or provider_payment_id = ${ids.paymentId}))`;
     if (order) await syncOrder(order.id);
   }
   if (ids.cardId) {

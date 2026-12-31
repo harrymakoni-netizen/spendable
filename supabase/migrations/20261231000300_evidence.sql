@@ -13,5 +13,8 @@ revoke all on schema spendable_internal from public;
 -- Set only by the account holder’s own say-so, and only ever used for staff demonstration accounts.
 alter table public.profiles add column public_proof_consent_at timestamptz;
 
+-- Our own order number from the event, for one that arrives before the order’s reply.
+alter table public.webhook_events add column order_id uuid;
+
 alter table public.card_orders add column completed_at timestamptz;
 update public.card_orders set completed_at = updated_at where status = 'completed';

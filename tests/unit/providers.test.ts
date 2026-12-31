@@ -131,7 +131,7 @@ describe("webhook signatures", () => {
   });
   it("keeps identifiers and drops everything private", () => {
     const event = toSafeEvent({ id: "evt", type: "card.otp", created_at: "2026-12-31T00:00:00Z", data: { card_id: "card_1", code: "991122", email: "a@b.c", merchant: "Shop" } });
-    expect(event).toEqual({ id: "evt", type: "card.otp", createdAt: "2026-12-31T00:00:00.000Z", paymentId: null, cardId: "card_1" });
+    expect(event).toEqual({ id: "evt", type: "card.otp", createdAt: "2026-12-31T00:00:00.000Z", paymentId: null, cardId: "card_1", orderId: null, sandbox: null });
     expect(toSafeEvent({ type: "x" })).toBeNull();
   });
 });

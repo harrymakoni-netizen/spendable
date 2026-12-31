@@ -30,28 +30,43 @@ async function settle(cardId: string | null, cents: bigint) {
   return stop("The order didn’t finish within two minutes. Check it in the Vibed dashboard.");
 }
 
+const short = (id: string) => `${id.slice(0, 6)}…${id.slice(-3)}`;
+
+async function purchase(cardId: string, outcome: "approved" | "declined") {
+  const seen = new Set((await vibed.getTransactions(cardId)).map((t) => t.id));
+  await vibed.simulatePurchase(cardId, { amountCents: 125n, outcome, operationKey: randomUUID() });
+  const fresh = (await vibed.getTransactions(cardId)).find((t) => !seen.has(t.id));
+  return { asked: outcome, answer: !fresh ? "not listed" : fresh.declined ? "declined" : "approved", reason: fresh?.declineReason ?? null, balanceCents: (await vibed.getCard(cardId)).balanceCents };
+}
+
 async function main() {
   const pricing = await vibed.getPricing();
   const estimate = quoteCard(500n, true, pricing);
   console.info(`New online card with $5.00: estimated $${formatCents(estimate.totalCents)}`);
   if (!has("--order")) return console.info("Prices only. Add --order to run the sandbox order.");
+  console.info(`Sandbox balance $${formatCents(await vibed.getSandboxBalance())}`);
   const first = await settle(null, 500n);
   const cardId = first.order.cardId!;
   let card = await vibed.getCard(cardId);
   if (card.activationPending) { await vibed.activateSandboxCard(cardId, randomUUID()); card = await vibed.getCard(cardId); }
   console.info(`Card ending ${card.last4 ?? "?"}: $${formatCents(card.balanceCents ?? 0n)}, ${card.status}`);
-  await vibed.simulatePurchase(cardId, { amountCents: 125n, merchant: "Spendable check", outcome: "approved", operationKey: randomUUID() });
+  const bought = await purchase(cardId, "approved");
+  const requestedDecline = await purchase(cardId, "declined");
   await vibed.setFrozen(cardId, true, randomUUID());
-  const frozen = await vibed.getCard(cardId);
+  const frozen = (await vibed.getCard(cardId)).frozen;
+  // The docs don’t say what the sandbox does here, so record whatever it answers.
+  const whileFrozen = await purchase(cardId, "approved");
   await vibed.setFrozen(cardId, false, randomUUID());
   const second = await settle(cardId, 500n);
   card = await vibed.getCard(cardId);
-  const transactions = await vibed.getTransactions(cardId);
-  console.info(`After a purchase, a freeze (${frozen.frozen ? "confirmed" : "NOT confirmed"}) and a second load: $${formatCents(card.balanceCents ?? 0n)}`);
+  console.info(`Bought: ${bought.answer}. Asked for a decline: ${requestedDecline.answer}. Bought while frozen: ${whileFrozen.answer}. Second load done, balance $${formatCents(card.balanceCents ?? 0n)}`);
+  if (whileFrozen.answer !== "declined") console.info("Note: the sandbox didn’t block a purchase on a frozen card. Don’t claim that it does.");
+  // Shortened references only. No full card, order or key ever goes in this file.
   console.info(`Saved ${saveEvidence("vibed-sandbox", {
-    environment: "vibed sandbox", livemode: false, orders: [first.order.id, second.order.id], sameKeySameOrder: true, last4: card.last4,
-    estimateMatchesProvider: first.order.priceCents === null ? "provider sent no price" : first.order.priceCents === estimate.totalCents,
-    providerPriceCents: first.order.priceCents, freezeConfirmed: frozen.frozen, transactions: transactions.map((t) => ({ amountCents: t.amountCents, status: t.status })), finalBalanceCents: card.balanceCents,
+    label: config.environment === "testnet" ? "verified Vibed sandbox" : "local simulation", livemode: false, at: new Date().toISOString(), orders: [short(first.order.id), short(second.order.id)], card: `ends ${card.last4 ?? "?"}`,
+    sameKeySameOrder: true, estimatedCents: estimate.totalCents, providerPriceCents: first.order.priceCents, estimateMatchesProvider: first.order.priceCents === null ? "provider sent no price" : first.order.priceCents === estimate.totalCents,
+    secondLoadSkippedCardPrice: second.order.priceCents === null ? "provider sent no price" : second.order.priceCents === quoteCard(500n, false, pricing).totalCents,
+    purchase: bought, requestedDecline, freezeConfirmed: frozen, purchaseWhileFrozen: whileFrozen, finalBalanceCents: card.balanceCents,
   })}`);
 }
 main().then(() => process.exit(0), (error: unknown) => stop(explain(error)));
