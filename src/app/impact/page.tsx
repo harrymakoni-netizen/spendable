@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Ledger, Notice, Page, Usdc } from "@/components/ui";
+import { Page } from "@/components/page";
+import { Ledger, Notice, Usdc } from "@/components/ui";
 import { isIntegration } from "@/config/env";
 import { getImpact, SMALLEST_GROUP, type Count, type Impact } from "@/server/impact";
 import { log } from "@/server/log";

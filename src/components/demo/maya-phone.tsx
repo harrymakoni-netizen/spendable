@@ -1,13 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import { grossAmounts, mayaOutcome, mayaWallet, netFor, personIn, PURCHASE_CENTS } from "@/domain/demo";
+import { cardSpend, feeFor, grossAmounts, mayaOutcome, mayaWallet, netFor, personIn, PURCHASE_CENTS, stageFor, type CardEvent, type DemoAction, type DemoState } from "@/domain/demo";
 import { formatCents, formatUsdc, MoneyError, parseCents } from "@/domain/money";
-import type { CardProblem, Network } from "@/domain/quote";
+import { recipientText, type PaymentStage } from "@/domain/progress";
+import { EXAMPLE_CARD_PRICING, type CardProblem, type Network } from "@/domain/quote";
 import { LogoMark } from "../logo";
-import { Ledger, NetworkMark, Notice, Tick, Usd, Usdc } from "../ui";
+import { Timeline, type TimelineStep } from "../timeline";
+import { Ledger, NetworkMark, Notice, Simulated, Tick, Usd, Usdc } from "../ui";
 import { VirtualCard } from "../virtual-card";
-import type { ScreenProps } from "./demo";
+
+type ScreenProps = {
+  state: DemoState;
+  dispatch: (action: DemoAction) => void;
+  /** Keeps form names apart when a screen appears more than once on a page. */
+  id: string;
+  /** Lets the phone layout’s fixed button send the choice. */
+  form?: string;
+};
 
 function problemText(problem: CardProblem): string {
   switch (problem.code) {
@@ -22,15 +32,18 @@ function problemText(problem: CardProblem): string {
 
 export function MayaPhone(props: ScreenProps) {
   const { state } = props;
-  const maya = personIn(state, "maya");
+  const stage = stageFor(state, "maya");
+  const { title, body } = recipientText(stage, personIn(state, "maya").network);
   return (
     <div className="phone">
       <div className="flex items-center justify-between px-5 pt-4 pb-1 sm:px-8 lg:px-6 lg:pt-5">
         <LogoMark className="h-7" />
-        <span className="text-[0.9375rem] font-[560]">Maya</span>
+        <span className="flex items-center gap-3 text-[0.9375rem] font-[560]"><Simulated /> Maya</span>
       </div>
-      <div className="mx-auto max-w-lg px-5 pt-4 pb-7 sm:px-8 lg:min-h-[40rem] lg:px-6">
-        {maya.leg === "received" ? <Received {...props} /> : state.mayaReady ? <Waiting {...props} /> : <Choose key={state.round} {...props} />}
+      {/* Always present, so screen readers hear each change once, in the same words as the screen. */}
+      <p role="status" className="sr-only">{stage === "undecided" ? "" : `Simulated. ${title}. ${body}`}</p>
+      <div className="mx-auto max-w-lg px-5 pt-3 pb-7 sm:px-8 lg:min-h-[40rem] lg:px-6">
+        {stage === "received" ? <Received {...props} /> : stage === "undecided" ? <Choose key={state.round} {...props} /> : <Progress {...props} stage={stage} />}
       </div>
     </div>
   );
@@ -88,7 +101,7 @@ function CardPlanner({ state, dispatch, id }: ScreenProps) {
   );
 }
 
-function Choose({ state, dispatch, id, onSwitch }: ScreenProps) {
+function Choose({ state, dispatch, id, form }: ScreenProps) {
   const [asked, setAsked] = useState(false);
   const maya = personIn(state, "maya");
   const gross = grossAmounts(state).maya;
@@ -96,10 +109,11 @@ function Choose({ state, dispatch, id, onSwitch }: ScreenProps) {
   const { outcome, cardProblem } = mayaOutcome(state, maya.network ?? "base", plan);
   const options: { network: Network; fee: string; card: string }[] = [
     { network: "base", fee: "No delivery fee", card: "No virtual card" },
-    { network: "solana", fee: "1.00 delivery fee", card: "Virtual card available" },
+    { network: "solana", fee: `${formatUsdc(feeFor(state, "maya", "solana"))} delivery fee`, card: "Virtual card available" },
   ];
   return (
     <form
+      id={form}
       onSubmit={(event) => {
         event.preventDefault();
         if (!maya.network) return setAsked(true);
@@ -144,30 +158,44 @@ function Choose({ state, dispatch, id, onSwitch }: ScreenProps) {
           />
         </div>
       )}
-      <button type="submit" className="btn btn-primary mt-6 w-full">Save my choice</button>
-      {onSwitch && <p className="mt-3 text-center text-[0.875rem] text-moss">The sender sees your network and wallet, never your card.</p>}
+      <button type="submit" className={`btn btn-primary mt-6 w-full ${form ? "max-lg:hidden" : ""}`}>Save my choice</button>
+      <p className="mt-3 text-center text-[0.875rem] text-moss">The sender sees your network, wallet and amount, and nothing about a card.</p>
     </form>
   );
 }
 
-function Waiting({ state, dispatch, onSwitch }: ScreenProps) {
+/** Every state between choosing and receiving. The words come from the stage and nowhere else. */
+function Progress({ state, dispatch, stage }: ScreenProps & { stage: PaymentStage }) {
   const maya = personIn(state, "maya");
+  const { title, body } = recipientText(stage, maya.network);
+  const net = netFor(state, "maya");
+  const minimum = BigInt(maya.minMicro ?? "0");
+  const order: PaymentStage[] = ["signing", "submitted", "confirming", "received"];
+  const at = stage === "unknown" ? 1 : order.indexOf(stage);
+  const step = (label: string, i: number): TimelineStep => ({ label, state: stage === "unknown" && i === 1 ? "problem" : at > i ? "done" : at === i ? "now" : "next" });
   return (
-    <div role="status">
-      <h1 className="text-[1.75rem] leading-tight!">{maya.leg === "sending" ? "Your payment is on its way" : "Your choice is with the sender"}</h1>
-      <p className="mt-3">Nothing has been sent yet. You can close this and come back.</p>
+    <div>
+      <h1 className="text-[1.75rem] leading-tight!">{title}</h1>
+      <p className="mt-3">{body}</p>
       <div className="mt-6 rounded-md bg-mist p-4">
-        <Ledger rows={[{ label: "Network", value: <NetworkMark network={maya.network} /> }, { label: "You’ll receive", value: <Usdc micro={netFor(state, "maya")} />, strong: true }]} />
+        <Ledger rows={stage === "paused"
+          ? [{ label: "You agreed to at least", value: <Usdc micro={minimum} /> }, { label: "You’d get now", value: <Usdc micro={net} />, strong: true }]
+          : [{ label: "Network", value: <NetworkMark network={maya.network} /> }, { label: "You agreed to at least", value: <Usdc micro={minimum} /> }, { label: "You’ll receive", value: <Usdc micro={net} />, strong: true }]} />
       </div>
-      {maya.leg === "waiting" && (
-        <div className="mt-5 grid gap-2">
-          <button type="button" className="btn btn-primary lg:hidden" onClick={onSwitch}>Now pay the team</button>
-          <button type="button" className="btn btn-secondary" onClick={() => dispatch({ type: "reopenChoice" })}>Change my choice</button>
+      {["signing", "submitted", "confirming", "unknown"].includes(stage) && (
+        <div className="mt-6">
+          <Timeline label="Payment progress" steps={[step("Signed by the sender", 0), step("Confirmed on Base", 1), ...(maya.network === "solana" ? [step("Confirmed on Solana", 2)] : [step("Final on Base", 2)])]} />
         </div>
       )}
+      {stage === "paused" && <button type="button" className="btn btn-primary mt-5 w-full max-lg:hidden" onClick={() => dispatch({ type: "agreeAgain" })}>Accept {formatUsdc(net)}</button>}
+      {maya.leg === "waiting" && <button type="button" className="btn btn-secondary mt-5 w-full" onClick={() => dispatch({ type: "reopenChoice" })}>Change my choice</button>}
     </div>
   );
 }
+
+const EVENT_TEXT: Record<CardEvent["kind"], string> = {
+  load: "Added to card", purchase: "Example shop", declined: "Example shop, declined", frozen: "Card frozen", unfrozen: "Card unfrozen",
+};
 
 function Received(props: ScreenProps) {
   const { state, dispatch, id } = props;
@@ -178,25 +206,47 @@ function Received(props: ScreenProps) {
   const card = state.card;
 
   if (state.funded && card) {
-    const declined = card.events.at(-1)?.kind === "declined";
+    const last = card.events.at(-1);
+    const { costs } = cardSpend(state);
+    const loadFee = BigInt(state.funded.loadFeeCents);
     return (
       <div>
         <h1 className="mb-4 text-[1.375rem] leading-tight! tracking-[-0.025em]!">Your card has ${formatCents(BigInt(card.balanceCents))}</h1>
-        <VirtualCard balance={BigInt(card.balanceCents)} last4={null} frozen={card.frozen} label="Example card" />
+        <VirtualCard balance={BigInt(card.balanceCents)} last4={null} frozen={card.frozen} label="Example card" simulated />
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button type="button" className="btn btn-primary btn-small" onClick={() => dispatch({ type: "purchase" })}>Spend ${formatCents(PURCHASE_CENTS)}</button>
           <button type="button" className="btn btn-secondary btn-small" aria-pressed={card.frozen} onClick={() => dispatch({ type: "freeze", frozen: !card.frozen })}>{card.frozen ? "Unfreeze" : "Freeze"}</button>
         </div>
-        {(card.frozen || declined) && <div className="mt-3"><Notice live>{declined ? "Declined. The card is frozen, so the balance didn’t change." : "Frozen. Try to spend now and it will be declined."}</Notice></div>}
-        <ul aria-label="Card activity" className="rows mt-4 text-[0.9375rem]">
+        {(last?.kind === "declined" || card.frozen) && (
+          <div className="mt-3">
+            <Notice live>
+              {last?.kind !== "declined" ? "Frozen. Try to spend now and it will be declined."
+                : last.reason === "frozen" ? "Declined. The card is frozen, so the balance didn’t change."
+                  : "Declined. There isn’t enough on the card, so the balance didn’t change."}
+            </Notice>
+          </div>
+        )}
+        <dl aria-label="Your money" className="mt-4 grid grid-cols-3 gap-2 rounded-md bg-mist px-3.5 py-3">
+          {([["Loaded this payday", <Usd key="l" cents={BigInt(state.funded.creditCents)} />], ["On the card now", <Usd key="c" cents={BigInt(card.balanceCents)} />], ["In your wallet", <Usdc key="w" micro={mayaWallet(state)} />]] as const).map(([label, value]) => (
+            <div key={label} className="flex flex-col justify-between gap-1">
+              <dt className="text-[0.875rem] leading-tight text-moss">{label}</dt>
+              <dd className="text-[0.9375rem] font-[660] tracking-[-0.03em]">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-2 text-[0.875rem] text-moss">
+          {state.funded.issueCents === "0"
+            ? <>Loading it cost <Usdc micro={costs} />. You already had the card, so you didn’t pay <Usd cents={EXAMPLE_CARD_PRICING.issueCents} /> for a new one.</>
+            : <>Card costs were <Usdc micro={costs} />: <Usd cents={BigInt(state.funded.issueCents)} /> once for the card and <Usd cents={loadFee} /> to load it. Next time it’s <Usd cents={loadFee} />.</>}
+        </p>
+        <ul aria-label="Card activity" className="rows mt-3 text-[0.9375rem]">
           {[...card.events].reverse().slice(0, 5).map((event, i) => (
             <li key={card.events.length - i} className="flex justify-between gap-4 py-2.5">
-              <span className={event.kind === "declined" ? "text-brick" : ""}>{event.kind === "load" ? "Added to card" : event.kind === "purchase" ? "Example shop" : event.kind === "declined" ? "Example shop, declined" : event.text}</span>
+              <span className={event.kind === "declined" ? "text-brick" : ""}>{EVENT_TEXT[event.kind]}</span>
               {event.kind === "load" ? <span className="money">+<Usd cents={BigInt(event.cents)} /></span> : event.kind === "purchase" ? <span className="money">−<Usd cents={BigInt(event.cents)} /></span> : event.kind === "declined" ? <Usd cents={BigInt(event.cents)} className="line-through" /> : null}
             </li>
           ))}
         </ul>
-        <p className="mt-3 rounded-md bg-mist px-4 py-3 text-[0.9375rem]"><Usdc micro={mayaWallet(state)} className="font-[640]" /> is still in your wallet.</p>
       </div>
     );
   }
@@ -217,6 +267,7 @@ function Received(props: ScreenProps) {
         </div>
       ) : (
         <div className="mt-6">
+          {card && <p className="mb-4 text-[0.9375rem]">You already have a card with <Usd cents={BigInt(card.balanceCents)} className="font-[640]" /> on it{card.frozen ? ", and it’s frozen" : ""}.</p>}
           <CardPlanner {...props} id={`${id}-later`} />
           {plan !== null && !cardProblem && (
             <div className="mt-5 text-[0.9375rem]">
@@ -232,8 +283,8 @@ function Received(props: ScreenProps) {
             </div>
           )}
           <div className="mt-5 grid gap-2">
-            {plan !== null && !cardProblem && <button type="button" className="btn btn-primary" onClick={() => dispatch({ type: "fundCard" })}>Put ${formatCents(plan).replace(/\.00$/, "")} on the card</button>}
-            <button type="button" className="btn btn-secondary" onClick={() => dispatch({ type: "skipCard" })}>Skip the card</button>
+            {plan !== null && !cardProblem && <button type="button" className="btn btn-primary max-lg:hidden" onClick={() => dispatch({ type: "fundCard" })}>Put ${formatCents(plan).replace(/\.00$/, "")} on the card</button>}
+            <button type="button" className={`btn btn-secondary ${plan === null || cardProblem ? "max-lg:hidden" : ""}`} onClick={() => dispatch({ type: "skipCard" })}>Skip the card</button>
           </div>
         </div>
       )}

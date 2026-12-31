@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { HeroBar } from "@/components/hero-bar";
 import { Showcase } from "@/components/showcase";
-import { Page } from "@/components/ui";
+import { Page } from "@/components/page";
 import { formatUsdc, parseUsdc } from "@/domain/money";
 import { computeOutcome, EXAMPLE_CARD_PRICING, EXAMPLE_SOLANA_TRANSFER_MICRO } from "@/domain/quote";
 

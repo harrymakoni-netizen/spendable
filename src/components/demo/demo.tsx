@@ -1,30 +1,23 @@
 "use client";
 
-import { useEffect, useReducer, useRef, useState } from "react";
-import { allReceived, demoReducer, initialDemo, personIn, restoreDemo, type DemoAction, type DemoState } from "@/domain/demo";
+import { useEffect, useReducer, useRef, useState, type ReactNode } from "react";
+import { demoReducer, guide, initialDemo, leadView, pendingMoves, restoreDemo, type DemoAction, type DemoState, type Side } from "@/domain/demo";
+import { Challenges } from "./challenges";
 import { LeadScreen } from "./lead-screen";
 import { MayaPhone } from "./maya-phone";
 
 const KEY = "spendable-example";
+const FORM = "maya-choice";
 type Action = DemoAction | { type: "restore"; state: DemoState };
 const reducer = (state: DemoState, action: Action) => (action.type === "restore" ? action.state : demoReducer(state, action));
 
-export type ScreenProps = {
-  state: DemoState;
-  dispatch: (action: DemoAction) => void;
-  /** Keeps form names apart when a screen appears more than once on a page. */
-  id: string;
-  /** Phones show one screen at a time, so each side can hand over to the other. */
-  onSwitch?: () => void;
-};
+const STEPS = ["Maya chooses", "You pay", "Maya receives", "Her card, if she wants one"];
 
-type Side = "maya" | "lead";
-
-export function Demo() {
+export function Demo({ phoneCode }: { phoneCode: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, undefined, () => initialDemo());
   const [side, setSide] = useState<Side>("maya");
-  const [seen, setSeen] = useState({ maya: "", lead: "" });
   const loaded = useRef(false);
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
   // Saved per tab only. Storage can be blocked, so every access is optional.
   useEffect(() => {
@@ -42,57 +35,90 @@ export function Demo() {
     } catch {}
   }, [state]);
 
-  const sending = state.people.filter((p) => p.leg === "sending").map((p) => p.id).join(",");
+  // One timer for each payment’s current step. Starting over drops them all, because none of their keys match any more.
   useEffect(() => {
-    if (!sending) return;
-    const timers = sending.split(",").map((id, i) => setTimeout(() => dispatch({ type: "settle", person: id as "tari" | "maya" | "leo" }), 700 + i * 380));
-    return () => timers.forEach(clearTimeout);
-  }, [sending]);
+    const wanted = new Map(pendingMoves(state).map((move) => [move.key, move]));
+    for (const [key, timer] of timers.current) {
+      if (wanted.has(key)) continue;
+      clearTimeout(timer);
+      timers.current.delete(key);
+    }
+    for (const [key, move] of wanted) {
+      if (!timers.current.has(key)) timers.current.set(key, setTimeout(() => dispatch(move.action), move.delay));
+    }
+  }, [state]);
+  useEffect(() => {
+    const running = timers.current;
+    return () => { running.forEach(clearTimeout); running.clear(); };
+  }, []);
 
-  // What each side would want to know about. The tab gets a dot until it’s been looked at.
-  const news = { maya: `${state.round}${personIn(state, "maya").leg === "received"}`, lead: `${state.round}${state.mayaReady}` };
-  const show = (next: Side) => {
-    setSeen((now) => ({ ...now, [side]: news[side], [next]: news[next] }));
-    setSide(next);
+  const next = guide(state);
+  const lead = leadView(state);
+  const show = (to: Side) => {
+    setSide(to);
     window.scrollTo({ top: 0 });
   };
-  const unread = (which: Side) =>
-    which !== side && seen[which] !== news[which] && (which === "maya" ? personIn(state, "maya").leg === "received" && !state.funded : state.mayaReady && !allReceived(state));
+  // On a phone the result lands below the list, so bring it into view when it appears or when you come back to it.
+  const { done } = lead;
+  useEffect(() => {
+    if (!done || side !== "lead" || window.matchMedia("(min-width: 64rem)").matches) return;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById("result")?.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
+  }, [done, side]);
+  const here = next.side === side;
 
   return (
-    <div className="mx-auto max-w-[84rem] lg:px-8 lg:pt-3 lg:pb-16">
-      <div className="flex items-center justify-between gap-4 px-4 py-2 text-[0.9375rem] sm:px-8 lg:px-0">
+    <div className="mx-auto max-w-[84rem] lg:px-8 lg:pt-3 lg:pb-14">
+      <div className="flex items-center justify-between gap-4 px-4 py-1.5 text-[0.9375rem] sm:px-8 lg:px-0">
         <p>
           <strong>Example only.</strong> <span className="text-moss">No real money moves.</span>
         </p>
         <button type="button" className="link min-h-11 shrink-0" onClick={() => { dispatch({ type: "reset" }); show("maya"); }}>Start over</button>
       </div>
 
-      <div className="grid items-start gap-8 lg:grid-cols-[24.5rem_minmax(0,1fr)] lg:gap-10">
+      <ol aria-label="Steps" className="steps">
+        {STEPS.map((label, i) => (
+          <li key={label} aria-current={next.step === i + 1 ? "step" : undefined} data-done={next.step > i + 1 || undefined}>
+            <span>{i + 1}. {label}</span>
+          </li>
+        ))}
+      </ol>
+
+      <div className="grid items-start gap-8 lg:mt-5 lg:grid-cols-[24.5rem_minmax(0,1fr)] lg:gap-10">
         <section aria-label="Maya’s phone" className={side === "maya" ? "" : "hidden lg:block"}>
-          <h2 className="mb-3 hidden text-lg lg:block">Maya’s phone</h2>
-          <MayaPhone state={state} dispatch={dispatch} id="demo" onSwitch={() => show("lead")} />
+          <h2 className="hidden text-lg lg:block">Maya’s phone</h2>
+          <p className="mb-3 hidden text-[0.9375rem] text-moss lg:block">Only she sees this.</p>
+          <MayaPhone state={state} dispatch={dispatch} id="demo" form={FORM} />
         </section>
         <section aria-label="Your screen" className={side === "lead" ? "" : "hidden lg:block"}>
-          <h2 className="mb-3 hidden text-lg lg:block">Your screen, as the team lead</h2>
-          <LeadScreen state={state} dispatch={dispatch} id="demo" onSwitch={() => show("maya")} />
+          <h2 className="hidden text-lg lg:block">Your screen, as the team lead</h2>
+          <p className="mb-3 hidden text-[0.9375rem] text-moss lg:block">You see networks, amounts and payments. What people do with their money is theirs.</p>
+          <LeadScreen view={lead} dispatch={dispatch} />
         </section>
       </div>
 
-      <nav aria-label="Switch screen" className="sticky bottom-0 z-10 grid grid-cols-2 gap-2 border-t border-rule bg-white p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden">
-        {([["maya", "Maya’s phone"], ["lead", "Your screen"]] as const).map(([which, label]) => (
-          <button
-            key={which}
-            type="button"
-            aria-pressed={side === which}
-            onClick={() => show(which)}
-            className={`min-h-12 rounded-md font-[600] ${side === which ? "bg-ink text-white" : "bg-mist"}`}
-          >
-            {label}
-            {unread(which) && <><span aria-hidden="true" className="ml-2 inline-block size-2.5 rounded-full bg-lime ring-2 ring-ink" /><span className="sr-only">, something new</span></>}
-          </button>
-        ))}
-      </nav>
+      <div className="px-4 py-8 sm:px-8 lg:mt-10 lg:p-0">
+        <Challenges state={state} dispatch={dispatch} phoneCode={phoneCode} />
+      </div>
+
+      {/* Phones show one screen at a time, and one button that is always the right next thing. */}
+      <div className="sticky bottom-0 z-10 border-t border-rule bg-white px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-8 lg:hidden">
+        <div className="flex items-center justify-between gap-3 text-[0.9375rem]">
+          <p><span className="text-moss">You’re looking at</span> <strong>{side === "maya" ? "Maya’s phone" : "your screen"}</strong></p>
+          <button type="button" className="link min-h-11 shrink-0" onClick={() => show(side === "maya" ? "lead" : "maya")}>{side === "maya" ? "Your screen" : "Maya’s phone"}</button>
+        </div>
+        {!here ? (
+          <button type="button" className="btn btn-lime w-full" onClick={() => show(next.side)}>{next.handover}</button>
+        ) : next.actions === "submit" ? (
+          <button type="submit" form={FORM} className="btn btn-primary w-full">{next.label}</button>
+        ) : (
+          <button type="button" className="btn btn-primary w-full" disabled={next.actions === null} onClick={() => {
+            if (!Array.isArray(next.actions)) return;
+            next.actions.forEach(dispatch);
+            if (next.actions[0]?.type === "secondPayday") show("maya");
+          }}>{next.label}</button>
+        )}
+      </div>
     </div>
   );
 }

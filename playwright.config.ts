@@ -17,7 +17,7 @@ export default defineConfig({
   use: { trace: "retain-on-failure" },
   projects: [
     { name: "demo-phone", testMatch: /demo\.spec/, use: { ...phone, baseURL: demoURL } },
-    { name: "demo-desktop", testMatch: /demo\.spec/, use: { ...desktop, baseURL: demoURL } },
+    { name: "demo-desktop", testMatch: /demo(-trust)?\.spec/, use: { ...desktop, baseURL: demoURL } },
     { name: "live", testMatch: /live\.spec/, use: { ...desktop, baseURL: liveURL } },
   ],
   webServer: [

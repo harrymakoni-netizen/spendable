@@ -1,18 +1,19 @@
 "use client";
 
-import { demoReducer, initialDemo, type DemoAction, type DemoState } from "@/domain/demo";
+import { demoReducer, initialDemo, leadView, type DemoAction, type DemoState, type PersonId } from "@/domain/demo";
 import { LeadScreen } from "./demo/lead-screen";
 import { MayaPhone } from "./demo/maya-phone";
 
 const play = (...actions: DemoAction[]) => actions.reduce<DemoState>(demoReducer, initialDemo());
+const settled = (person: PersonId): DemoAction[] => [{ type: "approve", person }, ...(["signing", "submitted", "confirming"] as const).map((from): DemoAction => ({ type: "advance", person, run: 1, tries: 1, from }))];
 const choosing = play({ type: "choose", person: "maya", network: "solana" }, { type: "planCard", cents: 10_000n });
 const paying = play(
   { type: "choose", person: "maya", network: "solana" }, { type: "saveChoice" },
-  { type: "approve", person: "tari" }, { type: "settle", person: "tari" },
+  ...settled("tari"),
 );
 const spending = play(
   { type: "choose", person: "maya", network: "solana" }, { type: "planCard", cents: 10_000n }, { type: "saveChoice" },
-  { type: "approve", person: "maya" }, { type: "settle", person: "maya" }, { type: "fundCard" }, { type: "purchase" },
+  ...settled("maya"), { type: "fundCard" }, { type: "purchase" },
 );
 const still = () => undefined;
 
@@ -33,7 +34,7 @@ export function Showcase() {
               <MayaPhone state={choosing} dispatch={still} id="show-a" />
             </div>
             <div className="absolute top-24 left-[24rem] hidden w-[50rem] [zoom:.94] lg:block [&_.panel]:rounded-lg">
-              <LeadScreen state={paying} dispatch={still} id="show-b" />
+              <LeadScreen view={leadView(paying)} dispatch={still} />
             </div>
             <div className="absolute top-14 left-[21rem] w-[24rem] [zoom:.68] sm:left-[26rem] sm:[zoom:.92] lg:top-52 lg:right-0 lg:left-auto lg:z-10 [&_.phone]:overflow-hidden [&_.phone]:rounded-[40px] [&_.phone]:border-[9px] [&_.phone]:border-inkhover">
               <MayaPhone state={spending} dispatch={still} id="show-c" />

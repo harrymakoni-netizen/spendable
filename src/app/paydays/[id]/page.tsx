@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { DemoOnly } from "@/components/live/bits";
 import { PaydayView } from "@/components/live/payday-view";
-import { Page } from "@/components/ui";
+import { Page } from "@/components/page";
 import { isIntegration } from "@/config/env";
 import { AppError } from "@/server/errors";
 import { getPaydayForLead } from "@/server/paydays";

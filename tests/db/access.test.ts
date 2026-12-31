@@ -81,6 +81,48 @@ describe("who can see what", () => {
   });
 });
 
+describe("a lead and somebody else’s card", () => {
+  it("can’t reach the card, its orders or its purchases by any route, and hears nothing about them", async () => {
+    const [guest] = await makePayday(h, lead, [{ name: "Maya", amount: "400" }]);
+    await accept(h, guest!, solanaWallet());
+    await lockAll(h, lead, guest!.paydayId);
+    await approveIfNeeded(h, lead, guest!.paydayId);
+    await pay(h, lead, guest!);
+    await h.mine(6);
+    await h.payouts.reconcilePayday(lead, guest!.paydayId, true);
+    const before = JSON.stringify([await h.paydays.getPaydayForLead(lead, guest!.paydayId), await h.paydays.listPaydays(lead)]);
+
+    const { id: orderId } = await h.cards.createOrder(guest!.person, { amount: "100" });
+    await h.cards.paySandboxOrder(guest!.person, orderId);
+    const card = (await h.cards.getCardPage(guest!.person)).card!;
+    await h.cards.testPurchase(guest!.person, card.id, "approved");
+    await h.cards.setCardFrozen(guest!.person, card.id, true);
+
+    // Nothing the lead can load has changed, and no field in it is about a card.
+    const after = JSON.stringify([await h.paydays.getPaydayForLead(lead, guest!.paydayId), await h.paydays.listPaydays(lead)]);
+    expect(after).toBe(before);
+    const everything = after + JSON.stringify(await h.paydays.exportPayday(lead, guest!.paydayId));
+    expect(everything).not.toMatch(/card|frozen|purchase|topup|last4|balance/i);
+    for (const table of ["card_references", "card_orders"]) expect(await visible(lead, table)).toHaveLength(0);
+    for (const table of ["webhook_events", "usage_events", "operation_journal"]) await expect(visible(lead, table)).rejects.toThrow(/permission denied/);
+    await expect(h.cards.refreshCard(lead, card.id)).rejects.toMatchObject({ status: 404 });
+    await expect(h.cards.setCardFrozen(lead, card.id, false)).rejects.toMatchObject({ status: 404 });
+    await expect(h.cards.testPurchase(lead, card.id, "approved")).rejects.toMatchObject({ status: 404 });
+    await expect(h.cards.refreshOrder(lead, orderId)).rejects.toMatchObject({ status: 404 });
+
+    // The same through the web routes, signed in as the lead.
+    const session = await import("@/server/session");
+    await session.startSession(lead.id, lead.email);
+    const own = await (await (await import("@/app/api/card/route")).GET(new Request("http://localhost:3000/api/card"), { params: Promise.resolve({}) })).json() as { card: unknown; orders: unknown[] };
+    expect([own.card, own.orders]).toEqual([null, []]);
+    for (const [name, body] of [["freeze", { frozen: false }], ["refresh", {}], ["purchase", { outcome: "approved" }]] as const) {
+      const { POST } = await import(`@/app/api/card/[id]/${name}/route.ts`) as { POST: (r: Request, c: { params: Promise<Record<string, string>> }) => Promise<Response> };
+      const response = await POST(new Request("http://localhost:3000/api", { method: "POST", body: JSON.stringify(body), headers: { origin: "http://localhost:3000" } }), { params: Promise.resolve({ id: card.id }) });
+      expect(response.status, name).toBe(404);
+    }
+  });
+});
+
 describe("invitation links", () => {
   it("only the invited email can claim, and only one person ever does", async () => {
     const [guest] = await makePayday(h, lead, [{ name: "Maya", amount: "40" }]);

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { OpenInvite } from "@/components/live/open-invite";
 import { DemoOnly } from "@/components/live/bits";
-import { Page } from "@/components/ui";
+import { Page } from "@/components/page";
 import { isIntegration } from "@/config/env";
 
 export const dynamic = "force-dynamic";

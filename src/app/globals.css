@@ -158,6 +158,35 @@
   .choice input[type="radio"] { width: 1.375rem; height: 1.375rem; flex: none; }
   .choice input:focus-visible { outline: none; }
 
+  /* The example’s four steps. They really are a sequence, so they’re numbered. */
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 0 1rem 0.5rem; }
+  @media (max-width: 39.99rem) {
+    .steps:has(li:nth-child(1)[aria-current]) { grid-template-columns: 4fr 1fr 1fr 1fr; }
+    .steps:has(li:nth-child(2)[aria-current]) { grid-template-columns: 1fr 4fr 1fr 1fr; }
+    .steps:has(li:nth-child(3)[aria-current]) { grid-template-columns: 1fr 1fr 4fr 1fr; }
+    .steps:has(li:nth-child(4)[aria-current]) { grid-template-columns: 1fr 1fr 1fr 4fr; }
+  }
+  .steps li { position: relative; display: flex; align-items: center; min-height: 2.25rem; padding: 0 1.25rem; background: var(--color-inkwash); font-size: 0.9375rem; font-weight: 600; white-space: nowrap; clip-path: polygon(1rem 0, 100% 0, calc(100% - 1rem) 100%, 0 100%); }
+  .steps li + li { margin-left: -1rem; }
+  .steps li:first-child { padding-left: 0.875rem; clip-path: polygon(0 0, 100% 0, calc(100% - 1rem) 100%, 0 100%); }
+  .steps li:last-child { clip-path: polygon(1rem 0, 100% 0, 100% 100%, 0 100%); }
+  .steps li[data-done] { background: var(--color-lime); }
+  .steps li[aria-current] { background: var(--color-ink); color: var(--color-white); }
+  .steps li:not([aria-current]) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  @media (min-width: 40rem) {
+    .steps { padding-inline: 2rem; }
+    .steps li:not([aria-current]) > span { position: static; width: auto; height: auto; clip-path: none; }
+  }
+  @media (min-width: 64rem) { .steps { padding-inline: 0; } }
+
+  .timeline { display: grid; gap: 1.125rem; }
+  .timeline li { position: relative; display: flex; gap: 0.75rem; }
+  .timeline li + li::before { content: ""; position: absolute; top: -1.125rem; left: calc(0.75rem - 1.5px); width: 3px; height: 1.125rem; background: var(--color-inkwash); }
+  .timeline .mark { flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border: 2px solid var(--color-field); border-radius: 50%; font-size: 0.875rem; font-weight: 700; }
+  .timeline [data-state="done"] .mark { border-color: var(--color-ink); background: var(--color-ink); color: var(--color-white); }
+  .timeline [data-state="now"] .mark { border: 7px solid var(--color-ink); background: var(--color-lime); }
+  .timeline [data-state="problem"] .mark { border-color: var(--color-brick); background: var(--color-brick); color: var(--color-white); }
+
   .phone { background: var(--color-white); }
   @media (min-width: 64rem) {
     .phone { border: 9px solid var(--color-ink); border-radius: 44px; overflow: hidden; }

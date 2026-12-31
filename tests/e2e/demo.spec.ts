@@ -7,8 +7,8 @@ const lead = (page: Page) => page.getByRole("region", { name: "Your screen" });
 
 /** On a phone only one screen shows at a time. On a desktop both do, so this does nothing. */
 async function look(page: Page, side: "Maya’s phone" | "Your screen") {
-  const tab = page.getByRole("navigation", { name: "Switch screen" }).getByRole("button", { name: side });
-  if (await tab.isVisible()) await tab.click();
+  const link = page.getByRole("button", { name: side, exact: true });
+  if (await link.isVisible()) await link.click();
 }
 
 /** Anything a judge should never meet: other sites, wallet calls, app errors. */
@@ -38,7 +38,7 @@ test("a judge can finish the whole example quickly, with no wallet, email or out
   await page.getByText("$100", { exact: true }).click();
   await expect(page.getByLabel("What this choice gives you")).toContainText("245.05");
   await page.getByRole("button", { name: "Save my choice" }).click();
-  await expect(page.getByText("Your choice is with the sender")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your choice is with the sender" })).toBeVisible();
 
   await look(page, "Your screen");
   await page.getByRole("button", { name: "Pay all three" }).click();
@@ -47,13 +47,13 @@ test("a judge can finish the whole example quickly, with no wallet, email or out
   await expect(page.locator("a[href*=explorer], a[href*=basescan]")).toHaveCount(0);
 
   await look(page, "Maya’s phone");
-  await expect(maya(page).getByText("Received on Solana")).toBeVisible();
+  await expect(maya(page).getByText("Received on Solana", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Put $100 on the card" }).click();
-  await page.getByRole("button", { name: "Spend $12.50" }).click();
+  await maya(page).getByRole("button", { name: "Spend $12.50" }).click();
   await expect(page.getByRole("heading", { name: "Your card has $87.50" })).toBeVisible();
-  await expect(page.getByText("245.05 USDC is still in your wallet")).toBeVisible();
-  await page.getByRole("button", { name: "Freeze" }).click();
-  await page.getByRole("button", { name: "Spend $12.50" }).click();
+  await expect(page.getByLabel("Your money")).toContainText("245.05 USDC");
+  await maya(page).getByRole("button", { name: "Freeze" }).click();
+  await maya(page).getByRole("button", { name: "Spend $12.50" }).click();
   await expect(page.getByText("Declined. The card is frozen", { exact: false })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your card has $87.50" })).toBeVisible();
   expect(Date.now() - started).toBeLessThan(60_000);
@@ -73,8 +73,9 @@ test("a judge can finish the whole example quickly, with no wallet, email or out
   await expect(page.getByRole("heading", { name: "2 of 3 chose Solana" })).toBeVisible();
   await look(page, "Maya’s phone");
   await page.getByRole("button", { name: "Put $100 on the card" }).click();
-  await look(page, "Your screen");
-  await expect(page.getByText("Reusing her card saved Maya 10.05 USDC this payday.")).toBeVisible();
+  await expect(maya(page)).toContainText("You already had the card, so you didn’t pay $10.05 for a new one.");
+  await expect(page.getByLabel("Your money")).toContainText("$187.50");
+  await expect(page.getByLabel("Your money")).toContainText("255.10 USDC");
 });
 
 for (const [name, choice, headline] of [
@@ -86,12 +87,12 @@ for (const [name, choice, headline] of [
     await network(page, choice).check();
     await page.getByRole("button", { name: "Save my choice" }).click();
     await look(page, "Your screen");
-    await page.getByText("Change this example").click();
+    await page.getByText("Change the team").click();
     for (const who of ["Tari", "Leo"]) await page.getByRole("radiogroup", { name: `${who}’s network` }).getByRole("radio", { name: choice }).check();
     await page.getByRole("button", { name: "Pay all three" }).click();
     await expect(page.getByRole("heading", { name: headline })).toBeVisible();
     await look(page, "Maya’s phone");
-    await expect(maya(page).getByText(`Received on ${choice}`)).toBeVisible();
+    await expect(maya(page).getByText(`Received on ${choice}`, { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Skip the card" })).toHaveCount(choice === "Base" ? 0 : 1);
   });
 }
@@ -100,7 +101,7 @@ test("the lead can pay the others while Maya decides, and Maya can change her mi
   await page.goto("/demo");
   await look(page, "Your screen");
   await expect(page.getByRole("button", { name: "Pay Maya" })).toBeDisabled();
-  await page.getByRole("button", { name: "Pay Tari and Leo" }).click();
+  for (const who of ["Tari", "Leo"]) await lead(page).getByRole("button", { name: `Pay ${who}`, exact: true }).click();
   await expect(lead(page).getByRole("status").filter({ hasText: /^Paid$/ })).toHaveCount(2);
   await look(page, "Maya’s phone");
   await network(page, "Solana").check();
@@ -109,7 +110,7 @@ test("the lead can pay the others while Maya decides, and Maya can change her mi
   await network(page, "Base").check();
   await page.getByRole("button", { name: "Save my choice" }).click();
   await look(page, "Your screen");
-  await page.getByRole("button", { name: "Pay Maya" }).click();
+  await lead(page).getByRole("button", { name: "Pay Maya" }).click();
   await expect(page.getByRole("heading", { name: "1 of 3 chose Solana" })).toBeVisible();
 });
 
@@ -118,14 +119,13 @@ test("one failed payment doesn’t disturb the others, and progress survives a r
   await network(page, "Base").check();
   await page.getByRole("button", { name: "Save my choice" }).click();
   await look(page, "Your screen");
-  await page.getByText("Change this example").click();
   await page.getByLabel("Make Leo’s payment fail the first time").check();
   await page.getByRole("button", { name: "Pay all three" }).click();
   await expect(page.getByText("Failed. No money left your wallet")).toBeVisible();
   await expect(lead(page).getByRole("status").filter({ hasText: /^Paid$/ })).toHaveCount(2);
   await page.reload();
   await look(page, "Your screen");
-  await page.getByRole("button", { name: "Retry Leo" }).click();
+  await lead(page).getByRole("button", { name: "Retry Leo" }).click();
   await expect(page.getByRole("heading", { name: "1 of 3 chose Solana" })).toBeVisible();
   await page.getByRole("button", { name: "Start over" }).click();
   await expect(network(page, "Base")).not.toBeChecked();
@@ -142,13 +142,12 @@ test("unaffordable, tiny and odd card amounts are explained and never block the 
   }
   await page.getByText("No card", { exact: true }).click();
   await page.getByRole("button", { name: "Save my choice" }).click();
-  await expect(page.getByText("Your choice is with the sender")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your choice is with the sender" })).toBeVisible();
 });
 
 test("another split recalculates everything", async ({ page }) => {
   await page.goto("/demo");
-  await look(page, "Your screen");
-  await page.getByText("Change this example").click();
+  await page.getByText("Change the team").click();
   await page.getByLabel("Tari, %").fill("40");
   await expect(page.getByText("need to reach exactly 100%", { exact: false })).toBeVisible();
   await page.getByLabel("Maya, %").fill("40");
@@ -164,7 +163,7 @@ test("works from the keyboard", async ({ page }) => {
   await expect(network(page, "Solana")).toBeChecked();
   await page.getByRole("button", { name: "Save my choice" }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByText("Your choice is with the sender")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your choice is with the sender" })).toBeVisible();
 });
 
 test("live pages on a demo-only server explain themselves", async ({ page }) => {
@@ -192,7 +191,6 @@ test("every demo screen fits and is accessible", async ({ page }, info) => {
   await inspect(page, "demo-2-card-plan");
   await page.getByRole("button", { name: "Save my choice" }).click();
   await inspect(page, "demo-3-waiting");
-  await page.getByText("Change this example").click();
   await page.setViewportSize({ width: 390, height: 844 });
   await look(page, "Your screen");
   await inspect(page, "demo-4-lead");
@@ -203,6 +201,8 @@ test("every demo screen fits and is accessible", async ({ page }, info) => {
   await look(page, "Maya’s phone");
   await inspect(page, "demo-6-received");
   await page.getByRole("button", { name: "Put $100 on the card" }).click();
-  await page.getByRole("button", { name: "Spend $12.50" }).click();
+  await maya(page).getByRole("button", { name: "Spend $12.50" }).click();
+  await maya(page).getByRole("button", { name: "Freeze" }).click();
+  await maya(page).getByRole("button", { name: "Spend $12.50" }).click();
   await inspect(page, "demo-7-card");
 });

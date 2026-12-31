@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { NETWORKS } from "@/config/networks";
 import { centsToMicro, formatCents, formatUsdc } from "@/domain/money";
 import { quoteCard } from "@/domain/quote";
-import { progressText } from "@/domain/status";
+import { recipientText, stageOf } from "@/domain/progress";
 import { api, messageOf, type Json } from "@/lib/api";
 import { connectEvm, isRejection, signEvm, switchToBaseSepolia, useEvmWallets } from "@/lib/evm-wallet";
 import { connectSolana, useSolanaWallets } from "@/lib/solana-wallet";
@@ -56,6 +56,8 @@ export function ClaimView({ initial, origin }: { initial: Claim; origin: string 
   }
 
   const received = claim.receivedNet !== null;
+  const stage = stageOf({ received, agreed: claim.agreed !== null, locked: claim.locked, attempt: claim.attempt?.state ?? null, attention: claim.attention !== null });
+  const said = recipientText(stage, claim.chain);
   return (
     <div className="pt-5">
       <EnvironmentNote environment={claim.environment} />
@@ -63,7 +65,7 @@ export function ClaimView({ initial, origin }: { initial: Claim; origin: string 
       <h1 className="text-[1.375rem] leading-tight! tracking-[-0.025em]!">{received ? "You’ve received" : "You’ve been allocated"}</h1>
       <p className="mt-1"><Usdc micro={BigInt(claim.receivedNet ?? claim.gross)} unit={false} className="text-[clamp(2.75rem,14vw,4.75rem)] leading-[1.05] font-[720] tracking-[-0.055em]" /></p>
       <p className="mt-1">
-        USDC for {claim.title}. {!received && <strong className="font-semibold">{claim.locked ? "The sender is making this payment." : "Awaiting sender approval."}</strong>}
+        USDC for {claim.title}. {!received && <strong className="font-semibold">{claim.locked ? `${said.title}.` : "Awaiting sender approval."}</strong>}
       </p>
       </div>
       {claim.attention && open && <div className="mt-5"><Notice tone="problem">{claim.attention}</Notice></div>}
@@ -131,13 +133,11 @@ export function ClaimView({ initial, origin }: { initial: Claim; origin: string 
                 : claim.agreed ? [{ label: "You’ll get at least", value: <Usdc micro={BigInt(claim.agreed.minNet)} />, strong: true }] : []),
             ]}
           />
-          <p className="mt-4" role="status">
-            {received
-              ? "This payment was checked on the network and is in your wallet."
-              : claim.attempt && !["prepared", "signature_requested", "rejected", "released", "failed"].includes(claim.attempt.state)
-                ? progressText(claim.attempt.state, claim.chain ?? "base", claim.attempt.forwardState)
-                : "Waiting for the sender to sign. You don’t need to do anything."}
-          </p>
+          <div role="status" className="mt-5">
+            <h2 className="text-xl">{said.title}</h2>
+            <p className="mt-1">{said.body}</p>
+            {claim.attempt?.forwardState === "failed" && !received && <p className="mt-1">Circle approved it but couldn’t deliver it. The money is safe and can still be delivered.</p>}
+          </div>
           <div className="mt-1 flex flex-wrap gap-x-5">
             {claim.attempt?.sourceTx && <TxLink chain="base" hash={claim.attempt.sourceTx} environment={claim.environment} label="Base transaction" />}
             {claim.attempt?.destinationTx && <TxLink chain="solana" hash={claim.attempt.destinationTx} environment={claim.environment} label="Solana transaction" />}

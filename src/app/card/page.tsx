@@ -3,7 +3,7 @@ import Link from "next/link";
 import { DemoOnly } from "@/components/live/bits";
 import { CardView } from "@/components/live/card-view";
 import { SignIn, SignOut } from "@/components/live/sign-in";
-import { Page } from "@/components/ui";
+import { Page } from "@/components/page";
 import { env, isIntegration } from "@/config/env";
 import { toJson } from "@/lib/api";
 import { getCardPage } from "@/server/cards";
