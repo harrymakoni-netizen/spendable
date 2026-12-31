@@ -35,6 +35,7 @@ Updated 31 December 2026. Submission closes 7 January 2027, end of day UTC.
 | Base Sepolia control payment, Base to Solana devnet, manual delivery | unverified | `docs/TESTNET_RUNBOOK.md` |
 | Vibed sandbox order, readback, freeze, webhook from Vibed | unverified | `docs/INTEGRATIONS.md`, "Prove it" |
 | Hosted database | connected | `/api/health` on the live site says `payouts: true`, which needs the database to answer at the right version. One staff tester |
+| Live site reaches Supabase, Base Sepolia, Solana devnet, Circle and Vibed's prices | works on the live site | 31 December: Harry's `/api/diagnostics` report. Database version 4, row level security on all 21 tables. Circle's live fee for 360 USDC was 0.122041, or 0.166734 when it opens the USDC account. Only the Vibed key and webhook are missing |
 | Supabase sign-in | **works on the live site** | 31 December: Harry signed in with an emailed code. The database shows one confirmed user and one session. The returning-user email (*Magic link*) has not been tried |
 | MetaMask, Phantom, Solflare | unverified | Only injected test wallets have been used |
 
@@ -76,10 +77,9 @@ Updated 31 December 2026. Submission closes 7 January 2027, end of day UTC.
 - **Two phones aren't paired.** The QR code opens a separate example and says so.
 - **viem and the Wallet Standard directly,** without wagmi or a wallet modal.
 
-## Three highest-priority items
+## Highest-priority items
 
-1. **Finish connecting the pilot.** `docs/PILOT_SETUP.md`, step 7: sign-in is done, so read `/api/diagnostics`.
-2. **Make the first real transfers.** `docs/TESTNET_RUNBOOK.md`. Needs a throwaway wallet and faucet funds.
-3. **Prove Vibed.** A sandbox key, then `pnpm verify:card --order` and a test event from their dashboard.
+1. **Make the first real transfers.** `docs/TESTNET_RUNBOOK.md`. Needs a throwaway wallet and faucet funds.
+2. **Prove Vibed.** A sandbox key, then `pnpm verify:card --order` and a test event from their dashboard.
 
 Also open: ask the organisers whether USDC meets the token rule.

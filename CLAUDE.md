@@ -7,8 +7,8 @@ Live: https://spendable-ten.vercel.app (guided example, plus the invited pilot o
 ## Start here
 
 1. `BUILD_STATUS.md`: what works, what has never run for real, and the open items.
-2. `docs/PILOT_SETUP.md`: steps 1 to 6 are done. Sign-in works too. Next is reading `/api/diagnostics`, then the first test payment.
-3. `docs/TESTNET_RUNBOOK.md`: the first real test payment, after that.
+2. `docs/PILOT_SETUP.md`: steps 1 to 7 are done and `/api/diagnostics` is clean. Steps 8 and 9 (Vibed) are left.
+3. `docs/TESTNET_RUNBOOK.md`: the first real test payment. This is the next job, through the app.
 
 ## Where things stand, 31 December 2026
 
