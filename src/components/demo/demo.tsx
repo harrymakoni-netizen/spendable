@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useReducer, useRef, useState, type ReactNode } from "react";
-import { demoReducer, guide, initialDemo, leadView, pendingMoves, restoreDemo, type DemoAction, type DemoState, type Side } from "@/domain/demo";
+import { demoReducer, guide, initialDemo, leadView, pendingMoves, personIn, restoreDemo, type DemoAction, type DemoState, type Side } from "@/domain/demo";
 import { Challenges } from "./challenges";
 import { LeadScreen } from "./lead-screen";
 import { MayaPhone } from "./maya-phone";
@@ -65,6 +65,14 @@ export function Demo({ phoneCode }: { phoneCode: ReactNode }) {
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     document.getElementById("result")?.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
   }, [done, side]);
+  // Each new screen on Maya’s phone starts at its top. Typing and choosing never move the page.
+  const mayaScreen = `${state.run}-${state.mayaReady}-${personIn(state, "maya").leg === "received"}-${state.funded !== null}`;
+  const lastScreen = useRef(mayaScreen);
+  useEffect(() => {
+    if (lastScreen.current === mayaScreen) return;
+    lastScreen.current = mayaScreen;
+    if (side === "maya" && !window.matchMedia("(min-width: 64rem)").matches) window.scrollTo({ top: 0 });
+  }, [mayaScreen, side]);
   const here = next.side === side;
 
   return (

@@ -1,5 +1,5 @@
 /**
- * Packs the home page and guided example into one HTML file that opens anywhere,
+ * Packs the guided example into one HTML file that opens anywhere,
  * offline. Uses the same components and arithmetic as the site. Run after `pnpm build`.
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -17,23 +17,10 @@ const css = readdirSync(chunks)
   .replace(/@font-face\s*\{[^}]*\}/g, "");
 
 const entry = `
-import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import Home from "@/app/page";
 import { Demo } from "@/components/demo/demo";
-import { Page } from "@/components/ui";
-
-function Note() {
-  return <Page narrow app><div className="panel mt-8 grid gap-5"><h1 className="text-[clamp(1.8rem,5vw,2.6rem)]">This part needs the full site</h1>
-    <p className="mt-0">This file holds the home page and the guided example. Payouts and activity need a server and test-network keys.</p>
-    <div><a href="#/demo" className="btn btn-primary">Try a payday</a></div></div></Page>;
-}
-function App() {
-  const [at, setAt] = useState(location.hash.slice(1) || "/");
-  useEffect(() => { const go = () => { setAt(location.hash.slice(1) || "/"); scrollTo(0, 0); }; addEventListener("hashchange", go); return () => removeEventListener("hashchange", go); }, []);
-  return at === "/" ? <Home /> : at === "/demo" ? <Page app bleed><Demo /></Page> : <Note />;
-}
-createRoot(document.getElementById("root")).render(<App />);`;
+import { PageFrame } from "@/components/page-frame";
+createRoot(document.getElementById("root")).render(<PageFrame app bleed><Demo phoneCode={null} /></PageFrame>);`;
 
 const result = await build({
   stdin: { contents: entry, loader: "tsx", resolveDir: ROOT },
@@ -44,7 +31,7 @@ const result = await build({
     name: "links",
     setup(b) {
       b.onResolve({ filter: /^next\/link$/ }, () => ({ path: "link", namespace: "shim" }));
-      b.onLoad({ filter: /.*/, namespace: "shim" }, () => ({ loader: "jsx", resolveDir: ROOT, contents: 'export default function Link({ href, ...rest }) { return <a href={"#" + href} {...rest} />; }' }));
+      b.onLoad({ filter: /.*/, namespace: "shim" }, () => ({ loader: "jsx", resolveDir: ROOT, contents: 'export default function Link({ href, ...rest }) { return <a href={"https://spendable-ten.vercel.app" + href} {...rest} />; }' }));
     },
   }],
 });

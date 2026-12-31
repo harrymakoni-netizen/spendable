@@ -156,6 +156,10 @@ function Choose({ state, dispatch, id, form }: ScreenProps) {
               { label: "Left in your wallet", value: <Usdc micro={outcome.walletAfterCard} />, strong: true },
             ]}
           />
+          <p className="mt-3 text-[0.875rem] text-moss">
+            This costs {formatUsdc(outcome.transferDeduction + outcome.issuance + outcome.loadFee)} in all, with delivery.
+            {outcome.issuance > 0n && ` Next payday the same load costs ${formatUsdc(outcome.transferDeduction + outcome.loadFee)}, because you’ll have the card.`}
+          </p>
         </div>
       )}
       <button type="submit" className={`btn btn-primary mt-6 w-full ${form ? "max-lg:hidden" : ""}`}>Save my choice</button>

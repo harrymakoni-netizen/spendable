@@ -18,7 +18,7 @@ function PayButton({ person, dispatch }: { person: LeadPerson; dispatch: Props["
   const moving = ["signing", "submitted", "confirming"].includes(person.stage);
   return (
     <button type="button" className={look} disabled={!person.canPay} onClick={() => dispatch({ type: "approve", person: person.id })}>
-      {moving ? "Moving" : person.stage === "failed" ? `Retry ${person.name}` : `Pay ${person.name}`}
+      {moving ? "In progress" : person.stage === "failed" ? `Retry ${person.name}` : `Pay ${person.name}`}
     </button>
   );
 }
@@ -48,7 +48,7 @@ export function LeadScreen({ view, dispatch }: Props) {
             <th scope="col" className="pb-1 font-[480]">Person</th>
             <th scope="col" className="pb-1 font-[480]">Network</th>
             <th scope="col" className="pb-1 text-right font-[480]">Share</th>
-            <th scope="col" className="pb-1 text-right font-[480]">Fee</th>
+            <th scope="col" className="pb-1 pl-5 text-right font-[480]">Fee</th>
             <th scope="col" className="pb-1 text-right font-[480]">Receives</th>
             <th scope="col" className="w-34 pb-1"><span className="sr-only">Payment</span></th>
           </tr>
@@ -62,7 +62,7 @@ export function LeadScreen({ view, dispatch }: Props) {
               </th>
               <td className="pr-3 max-sm:order-3 max-sm:text-[0.9375rem]"><NetworkMark network={person.network} /></td>
               <td className="money text-right max-sm:hidden">{formatUsdc(person.gross)}</td>
-              <td className="money text-right max-sm:hidden">{person.fee === null ? "" : formatUsdc(person.fee)}</td>
+              <td className="money pl-5 text-right max-sm:hidden">{person.fee === null ? "" : formatUsdc(person.fee)}</td>
               <td className="money text-right font-[640] max-sm:order-2">
                 <span className="sr-only sm:hidden">Receives </span>{formatUsdc(person.net ?? person.gross)}
                 {person.fee ? <span className="block text-[0.875rem] font-[380] text-moss sm:hidden">of {formatUsdc(person.gross)}</span> : null}

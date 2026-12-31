@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import jsQR from "jsqr";
+import { PNG } from "pngjs";
 import { inspect } from "./helpers";
 
 const network = (page: Page, name: "Base" | "Solana") => page.getByRole("group", { name: "Where do you want to receive it?" }).getByRole("radio", { name });
@@ -24,10 +26,13 @@ test("a judge can finish the whole example quickly, with no wallet, email or out
   const problems = watch(page);
   const started = Date.now();
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pay your team from Base. Let each person choose where to receive it.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("One payday. Everyone chooses.");
+  const start = page.getByRole("main").getByRole("link", { name: "Try a payday" });
+  const box = (await start.boundingBox())!;
+  expect(box.y + box.height).toBeLessThan(page.viewportSize()!.height); // above the fold
   await page.getByRole("radiogroup", { name: "Where Maya gets paid" }).getByRole("radio", { name: "Solana" }).check();
-  await expect(page.getByText("Team receives 1,198.00 USDC")).toBeVisible();
-  await page.getByRole("link", { name: "Try a payday" }).last().click();
+  await expect(page.getByText("Team receives 1,198.00 USDC after 2.00 in example delivery fees")).toBeVisible();
+  await start.click();
   await expect(maya(page).getByText("360.00").first()).toBeVisible();
   await expect(page.getByText("Awaiting sender approval.")).toBeVisible();
   await expect(network(page, "Base")).not.toBeChecked();
@@ -156,6 +161,75 @@ test("another split recalculates everything", async ({ page }) => {
   await expect(maya(page).getByText("480.00").first()).toBeVisible();
 });
 
+test("raising the fee pauses only Maya, and the totals follow what really happened", async ({ page }) => {
+  await page.goto("/demo");
+  await network(page, "Solana").check();
+  await page.getByRole("button", { name: "Save my choice" }).click();
+  await page.getByRole("radiogroup", { name: "Raise the delivery fee after Maya agrees" }).getByRole("radio", { name: "2.00" }).check();
+  await expect(maya(page).getByRole("heading", { name: "The delivery fee went up" })).toBeVisible();
+  await expect(maya(page)).toContainText(/You agreed to at least\s*359\.00 USDC/);
+  await expect(maya(page)).toContainText(/You’d get now\s*358\.00 USDC/);
+  if ((page.viewportSize()?.width ?? 0) < 1000) await page.getByRole("button", { name: "Now pay the team" }).click();
+  await expect(lead(page).getByRole("button", { name: "Pay Maya" })).toBeDisabled();
+  await expect(lead(page).getByRole("alert")).toContainText("Maya’s payment is paused at 358.00.");
+  await page.getByRole("button", { name: "Pay Tari and Leo" }).click();
+  await expect(lead(page).getByLabel("Paid so far")).toContainText("838.00 USDC to 2 of 3");
+  if ((page.viewportSize()?.width ?? 0) < 1000) await page.getByRole("button", { name: "Ask Maya again" }).click();
+  await page.getByRole("button", { name: "Accept 358.00" }).click();
+  await look(page, "Your screen");
+  await lead(page).getByRole("button", { name: "Pay Maya" }).click();
+  await expect(page.getByRole("heading", { name: "2 of 3 chose Solana" })).toBeVisible();
+  await expect(lead(page)).toContainText("1,196.00");
+  await expect(lead(page)).toContainText("4.00");
+});
+
+test("a payment that can’t be accounted for is checked, never sent again", async ({ page }) => {
+  await page.goto("/demo");
+  await page.getByLabel("Lose contact while Maya’s payment is moving").check();
+  await network(page, "Solana").check();
+  await page.getByRole("button", { name: "Save my choice" }).click();
+  await look(page, "Your screen");
+  await page.getByRole("button", { name: "Pay all three" }).click();
+  await expect(lead(page).getByTestId("row-maya")).toContainText("Not clear yet. Don’t pay again");
+  await expect(lead(page).getByRole("button", { name: /Pay Maya|Retry Maya/ })).toHaveCount(0);
+  await lead(page).getByRole("button", { name: "Check again" }).click();
+  await expect(page.getByRole("heading", { name: "2 of 3 chose Solana" })).toBeVisible();
+});
+
+test("on a phone, one button always leads to the end", async ({ page }, info) => {
+  test.skip(info.project.name !== "demo-phone", "the fixed button is for phones");
+  await page.goto("/demo");
+  await network(page, "Solana").check();
+  await page.getByText("$100", { exact: true }).click();
+  const bar = page.locator("div.sticky");
+  const pressed: string[] = [];
+  const pause = Number(process.env.READING_PAUSE ?? 0);
+  const started = Date.now();
+  for (let i = 0; i < 20; i++) {
+    const next = bar.locator(".btn");
+    await expect(next).toBeEnabled();
+    const box = (await next.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+    const label = (await next.innerText()).trim();
+    if (label === "Run the next payday") break;
+    pressed.push(label);
+    await page.waitForTimeout(pause);
+    await next.click();
+  }
+  if (pause) console.info(`Finished in ${((Date.now() - started) / 1000).toFixed(1)} s with a ${pause / 1000} s pause before each of ${pressed.length} presses`);
+  expect(pressed).toEqual(["Save my choice", "Now pay the team", "Pay all three", "See what Maya got", "Put $100 on the card", "Spend $12.50", "Freeze the card", "Try to spend again", "See the team’s result"]);
+  await expect(page.getByRole("heading", { name: "2 of 3 chose Solana" })).toBeInViewport();
+});
+
+test("the code on the example page opens the public example and nothing else", async ({ page }, info) => {
+  test.skip(info.project.name !== "demo-desktop", "phones don’t need a code for themselves");
+  await page.goto("/demo");
+  const image = PNG.sync.read(await page.getByTestId("phone-code").screenshot());
+  const found = jsQR(new Uint8ClampedArray(image.data), image.width, image.height);
+  expect(found?.data).toBe("http://localhost:3101/demo");
+  await expect(page.getByRole("complementary", { name: "Try it on your phone" })).toContainText("This copy runs on one computer");
+});
+
 test("works from the keyboard", async ({ page }) => {
   await page.goto("/demo");
   await network(page, "Base").focus();
@@ -193,6 +267,10 @@ test("every demo screen fits and is accessible", async ({ page }, info) => {
   await inspect(page, "home");
   await page.goto("/impact");
   await inspect(page, "impact-empty");
+  await page.goto("/pilot");
+  await inspect(page, "pilot");
+  await page.goto("/paydays/new");
+  await inspect(page, "not-open");
   await page.goto("/demo");
   await inspect(page, "demo-1-choose");
   await network(page, "Solana").check();
@@ -200,6 +278,9 @@ test("every demo screen fits and is accessible", async ({ page }, info) => {
   await inspect(page, "demo-2-card-plan");
   await page.getByRole("button", { name: "Save my choice" }).click();
   await inspect(page, "demo-3-waiting");
+  await page.getByRole("radio", { name: "2.00" }).check();
+  await inspect(page, "demo-3b-paused");
+  await page.getByRole("radio", { name: "1.00" }).check();
   await page.setViewportSize({ width: 390, height: 844 });
   await look(page, "Your screen");
   await inspect(page, "demo-4-lead");

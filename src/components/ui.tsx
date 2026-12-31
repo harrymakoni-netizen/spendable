@@ -61,6 +61,7 @@ export function NetworkSwitch({ name, label, value, onChange, disabled }: {
         <label key={network} className={`is-${network}`}>
           <input type="radio" name={name} disabled={disabled} checked={value === network} onChange={() => onChange(network)} />
           {network === "base" ? "Base" : "Solana"}
+          <Tick className={`ml-1 size-3 ${value === network ? "" : "invisible"}`} />
         </label>
       ))}
     </span>
