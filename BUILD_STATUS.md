@@ -15,7 +15,7 @@ Updated 31 December 2026. Submission closes 7 January 2027, end of day UTC.
 
 | Part | Verdict |
 |---|---|
-| Demo | Ready to release |
+| Demo | **Released** 31 December |
 | Pilot | Code complete, **not connected**. No database, keys or test funds exist yet |
 | Submission | Not competitive until a real person can use it. The rules ask for a live product, "not a demo" |
 
@@ -31,7 +31,7 @@ Updated 31 December 2026. Submission closes 7 January 2027, end of day UTC.
 | Activity figures can't be inflated or unpicked | local simulation | `tests/db/impact.test.ts`, `tests/unit/suppress.test.ts` |
 | Circle's contract, burn event, call, hook, message and fee formats | checked against live data | `tests/unit/circle-live.test.ts`, `tests/fixtures/circle-sandbox.json` |
 | Vibed's endpoints and reply shapes | read from its docs and OpenAPI file | `docs/INTEGRATIONS.md` |
-| Live demo at https://spendable-ten.vercel.app | the version **before** this sprint | Played signed out on 31 December |
+| Live demo at https://spendable-ten.vercel.app | live, simulated numbers | This version, played signed out on 31 December: choice, fee raised to 2.00 and put back, all three paid, 1,198.00 received. `/impact` and `/verify` say "Pilot not connected" |
 | Base Sepolia control payment, Base to Solana devnet, manual delivery | unverified | `docs/TESTNET_RUNBOOK.md` |
 | Vibed sandbox order, readback, freeze, webhook from Vibed | unverified | `docs/INTEGRATIONS.md`, "Prove it" |
 | Supabase sign-in and hosted database | unverified | `docs/PILOT_SETUP.md` |
@@ -69,7 +69,7 @@ Updated 31 December 2026. Submission closes 7 January 2027, end of day UTC.
 
 ## Three highest-priority items
 
-1. **Connect the pilot.** `docs/PILOT_SETUP.md`, steps 1 to 7. Without it nobody can use the product.
+1. **Connect the pilot.** `docs/PILOT_SETUP.md`, steps 1 to 7. Without it nobody can use the product. Step 1 is blocked: the Supabase account is at its limit of two active free projects, so one has to be paused first.
 2. **Make the first real transfers.** `docs/TESTNET_RUNBOOK.md`. Needs a throwaway wallet and faucet funds.
 3. **Prove Vibed.** A sandbox key, then `pnpm verify:card --order` and a test event from their dashboard.
 
