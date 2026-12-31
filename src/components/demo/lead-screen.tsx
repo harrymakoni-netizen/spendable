@@ -114,7 +114,7 @@ function Result({ view, dispatch }: Props) {
       <p className="mt-3 text-[0.9375rem] text-moss">Your client did nothing differently.</p>
       <div className="mt-5 flex flex-wrap gap-2">
         <button type="button" className="btn btn-primary max-lg:hidden" onClick={() => dispatch({ type: "secondPayday" })}>Run the next payday</button>
-        <Link href="/impact" className="btn bg-white hover:bg-rule max-sm:w-full">See how to verify it</Link>
+        <Link href="/verify" className="btn bg-white hover:bg-rule max-sm:w-full">See how to verify it</Link>
       </div>
     </div>
   );

@@ -1,62 +1,62 @@
 # Release
 
-**Launch blockers**
+## Verdict, 31 December 2026
 
-1. No real Base Sepolia to Solana devnet payment has been completed yet.
-2. No real Vibed sandbox order or webhook has been completed yet.
-3. Supabase email sign-in and the hosted database haven't been tried.
-4. Mainnet isn't supported, on purpose. It would need new address configuration, a security review, legal advice and Vibed's approval for live use.
+| Part | Ready? | Why |
+|---|---|---|
+| Demo | **Yes** | Works with no settings. Tested on phone and desktop |
+| Pilot | **No** | The code passes every local check, but it has never run against the real test networks, Supabase or Vibed |
+| Submission | **Not yet competitive** | The rules ask for a live product with real users. A demo alone answers neither |
 
-## Option A: put the demo online first
+**Blockers, most important first**
 
-The demo needs no settings, so it's the safest first deployment.
+1. No real Base Sepolia to Solana devnet payment by Spendable. See TESTNET_RUNBOOK.md.
+2. No real Vibed sandbox order or webhook. See INTEGRATIONS.md, "Prove it".
+3. No hosted database or sign-in, so nobody else can use it. See PILOT_SETUP.md.
 
-1. Push this folder to a GitHub repository and import it in Vercel.
-2. Set `SPENDABLE_MODE=demo` and `APP_ORIGIN=https://<your address>`. Deploy.
-3. Open `/api/health`. It should say `"mode":"demo"` and `"mainnet":false`.
+Mainnet isn't supported, on purpose. It would need new addresses, a security review, legal advice and Vibed's approval.
 
-## Option B: the test-network pilot
+## Before every release
 
-### Supabase
+```bash
+pnpm install --frozen-lockfile
+pnpm check                 # lint, types, unit, integration, build, browser tests
+pnpm audit --prod
+```
 
-1. Create a project used only for this pilot.
-2. Copy the **transaction pooler** connection string into `DATABASE_URL`.
-3. Copy the project URL and publishable key into `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. The service-role key isn't needed.
-4. In Authentication > Email templates, make **both** *Magic link* and *Confirm signup* include `{{ .Token }}`, so people get a code and not just a link.
-5. Set up your own SMTP sender. Supabase's built-in one is limited and may only deliver to your project's members.
-6. Run `pnpm db:migrate`, then `pnpm pilot:access add you@example.com --staff`.
-7. In the dashboard's Security Advisor, confirm no table is missing row level security.
+## Environment
+
+Every setting, where it comes from and how to check it is in [PILOT_SETUP.md](PILOT_SETUP.md). The demo needs none, but set `SPENDABLE_MODE=demo` and `APP_ORIGIN` so the phone code points at the right address.
+
+## Migrations
+
+1. Back up first: Supabase > Database > Backups.
+2. `pnpm db:migrate`. It runs each file in `supabase/migrations` once, in order.
+3. `pnpm verify:config` should say the database version is right. If the database is behind the code, the site closes payouts instead of guessing.
+4. To undo the newest one, put the previous version of the app back, then run the matching file in `supabase/down/`.
 
 Never run `supabase/local/00_auth_shim.sql` on Supabase.
 
-### Vibed
+## Preview, then production, on Vercel
 
-1. In the Vibed developer dashboard, create a **sandbox** key (`vbd_test_…`). Add it to Vercel as `VIBED_API_KEY`. Live keys stop the server.
-2. Set the webhook to `https://<your address>/api/webhooks/vibed`, and add its secret as `VIBED_WEBHOOK_SECRET`.
-3. Send a test ping, then check it arrived: `select type, processed_at from webhook_events order by received_at desc limit 1;`
+Pushing to `main` publishes the live site straight away. So:
 
-### Test funds
+1. Push a branch instead. Vercel builds a preview with its own address.
+2. Previews have `SPENDABLE_MODE=demo`, so they can't touch the pilot's data. Keep it that way.
+3. Check the preview with the list below, then merge to `main`.
 
-- Test USDC on Base Sepolia: https://faucet.circle.com
-- Base Sepolia ETH for gas: any Base Sepolia faucet.
-- Use a wallet that has never held real money.
+## After it's live
 
-### Vercel
+- [ ] `/api/health` shows the mode you meant, `"mainnet":false`, and `features` as expected
+- [ ] `/` shows "One payday. Everyone chooses." and *Try a payday* without scrolling, on a phone
+- [ ] `/demo`: play it through. The result says 2 of 3, and 1,198.00
+- [ ] Scan the code on `/demo` with a phone. It opens the example
+- [ ] `/impact` and `/verify` say "Pilot not connected" in demo mode, with no zeros
+- [ ] `/paydays/new` and a made-up `/claim/…` link explain themselves and lead to the demo
+- [ ] Pilot only: signed in as staff, `/api/diagnostics` has nothing marked `wrong` or `failed`
+- [ ] Pilot only: open a claim link in a chat app. The preview shows no names or amounts, and the link still works
 
-| Setting | Value |
-|---|---|
-| `SPENDABLE_MODE` | `integration` |
-| `APP_ORIGIN` | The exact public address, with `https://` |
-| `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | From Supabase |
-| `VIBED_API_KEY`, `VIBED_WEBHOOK_SECRET` | From Vibed |
-| `CRON_SECRET` | A long random string |
-| `BASE_SEPOLIA_RPC_URL`, `SOLANA_DEVNET_RPC_URL` | Recommended: your own test endpoints. Public ones are rate limited |
-
-Unfinished payments are checked while the lead's or recipient's page is open. `vercel.json` also runs a daily check, which suits every Vercel plan. For more often, change the schedule on a paid plan, or call `/api/cron/reconcile` every few minutes from any scheduler with `Authorization: Bearer <CRON_SECRET>`.
-
-### Before inviting anyone
-
-`pnpm verify:config`, then `pnpm verify:route --to <base wallet> --network base --amount 1 --send`, `pnpm verify:route --to <solana wallet> --amount 5 --send` and `pnpm verify:card --order`. Then run one full payday through the site with two accounts of your own.
+Unfinished payments are checked while the lead's or recipient's page is open. `vercel.json` also runs a daily check. For more often, change the schedule on a paid plan, or call `/api/cron/reconcile` from any scheduler with `Authorization: Bearer <CRON_SECRET>`.
 
 ## Who can do what
 
@@ -72,6 +72,6 @@ Private links appear in the address once, so your host's request logs may hold t
 
 ## Roll back
 
-- **Stop everything now:** set `SPENDABLE_MODE=demo` and redeploy. Payments already sent keep moving on their own networks and are picked up when you switch back.
-- **Bad release:** promote the previous deployment in Vercel. Migrations here only add tables, so older code keeps working.
+- **Bad release:** in Vercel, open the previous deployment and choose Promote to Production. If it came with a migration, undo that too.
+- **Stop the pilot now:** set `SPENDABLE_MODE=demo` and redeploy. Payments already sent keep moving on their own networks, and are picked up when you switch back.
 - **Leaked key:** revoke it at the provider, replace it in Vercel, redeploy.

@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ConfigError, loadEnv } from "@/config/env";
 import { redact } from "@/server/log";
-import { guard } from "@/server/impact";
 
 const good = { SPENDABLE_MODE: "integration", DATABASE_URL: "postgresql://x", SUPABASE_URL: "https://a.supabase.co", SUPABASE_PUBLISHABLE_KEY: "k" };
 
@@ -42,10 +41,3 @@ describe("logs", () => {
   });
 });
 
-describe("evidence counts", () => {
-  it("shows honest zeros and withholds small groups", () => {
-    expect(guard(0)).toEqual({ value: 0, withheld: false });
-    expect(guard(3)).toEqual({ value: 5, withheld: true });
-    expect(guard(5)).toEqual({ value: 5, withheld: false });
-  });
-});

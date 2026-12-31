@@ -1,31 +1,17 @@
-# Demo
+# Recording a demo
 
-## 60 seconds, for a judge
-
-Open `/demo`. Nothing to connect.
-
-On a computer you see two screens together: Maya's phone on the left, yours as the team lead on the right. On a phone, switch between them with the two buttons at the bottom. A green dot means something new happened there.
-
-1. **Maya's phone.** She has 360 USDC. Pick Solana, then $100 on a card. It shows 245.05 left in her wallet, with every fee listed. Save.
-2. **Your screen.** Maya has moved to "Ready to pay". Press *Pay all three* and watch the bar fill with colour as each payment arrives.
-3. **The result.** 2 of 3 chose Solana. 1,200 sent, 1,198 received, 2 in delivery fees.
-4. **Maya's phone again.** Put $100 on the card, spend $12.50, freeze it, and try once more. It's declined and $87.50 stays.
-5. **Your screen.** Run the next payday. Maya's card is reused, which saves her $10.05.
-
-Worth trying: pay Tari and Leo before Maya has decided, choose Base for Maya, or open *Change this example* and make Leo's payment fail.
-
-## Two-minute recording
+The 60-second version and the two-minute walk are in [JUDGE.md](JUDGE.md). This is the shot list for a video.
 
 **Only record the parts marked "needs proof" after they've run on the real test networks. If they haven't, leave them out.**
 
 | Time | Show | Say |
 |---|---|---|
-| 0:00 | Home page | "My client pays in USDC on Base. My team doesn't all want it there. Today that means collecting wallet addresses in a group chat." |
-| 0:12 | Flip Maya's choice on the big bar | "Spendable splits one payment and lets each person choose." |
-| 0:22 | Maya's claim on a phone | "Maya's link is private. She sees both networks with their real costs. Neither is picked for her." |
-| 0:42 | Wallet check, then agreement | "She proves the wallet is hers and agrees to the least she'll receive. If the fee goes above that, I can't pay until she says yes again." |
-| 0:55 | Lead review and signing | "I see every address, amount and fee. Each payment is signed on its own, so one can fail without touching the rest." |
-| 1:12 | *Needs proof:* Base and Solana transactions | "This burn on Base Sepolia became this USDC on Solana devnet. Maya needed no SOL." |
-| 1:28 | *Needs proof:* card page | "Now she can spend some of it. This card is in Vibed's sandbox, which is a separate test from the USDC." |
-| 1:45 | Activity page | "We count people who choose Solana when both options are shown fairly. Zeros stay zeros." |
+| 0:00 | Home page. Flip Maya to Solana and let the colour run down | "My client pays once, in USDC on Base. My team doesn't all want it there." |
+| 0:12 | `/demo` on a phone, as Maya | "Maya opens a private link. She sees both networks with every cost, and neither is picked for her." |
+| 0:28 | Save, then pay all three as the lead | "She agrees to the least she'll accept. I approve everyone from my own wallet." |
+| 0:42 | Raise the fee | "If the fee goes up after she agreed, I can't pay her less. Everyone else still gets paid." |
+| 0:58 | Card, purchase, freeze, decline | "Now she can spend some of it. I never see this screen." |
+| 1:12 | *Needs proof:* `/verify`, then both explorer pages | "This burn on Base Sepolia became this USDC on Solana devnet. Maya needed no SOL." |
+| 1:30 | *Needs proof:* the card page in the pilot | "This order is in Vibed's sandbox, a separate test from the USDC." |
+| 1:44 | `/impact` | "We count who chooses Solana when both options are shown fairly. We don't fill in blanks with zeros." |
 | 1:54 | Home page | "One payday. Everyone chooses." |

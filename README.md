@@ -29,13 +29,11 @@ This starts a real Postgres, a real local EVM (anvil, chain 84532) and stand-ins
 
 ## Connect the real test networks
 
-1. Copy `.env.example` to `.env.local` and fill it in. [docs/RELEASE.md](docs/RELEASE.md) explains each value.
-2. `pnpm db:migrate`, then `pnpm pilot:access add you@example.com --staff`
-3. `pnpm verify:config` checks every service without sending anything.
-4. `pnpm verify:route --to <solana wallet> --amount 5 --send` proves Base Sepolia to Solana devnet.
-5. `pnpm verify:card --order` proves the Vibed sandbox.
+1. [docs/PILOT_SETUP.md](docs/PILOT_SETUP.md): every setting, where it comes from, and one ordered checklist. `pnpm verify:config` checks each on its own.
+2. [docs/TESTNET_RUNBOOK.md](docs/TESTNET_RUNBOOK.md): your first real Base Sepolia to Solana devnet transfers.
+3. [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md), "Prove it": a real order in Vibed's sandbox.
 
-Steps 4 and 5 save what the providers returned in `evidence/`.
+Steps 2 and 3 save what the providers returned in `evidence/`, labelled with where it ran.
 
 ## Commands
 
@@ -47,7 +45,9 @@ Steps 4 and 5 save what the providers returned in `evidence/`.
 | `pnpm test:e2e` | Browser tests. Run `pnpm build` first. Set `PLAYWRIGHT_CHROMIUM` to reuse an installed Chromium, or run `pnpm exec playwright install chromium` |
 | `pnpm pilot:access` | Add, revoke or list testers |
 | `pnpm pilot:delete` | Delete one person's data |
-| `pnpm preview:file` | Pack the demo into one offline HTML file |
+| `pnpm pilot:proof` | Show your own demonstration payments on `/verify` |
+| `pnpm verify:webhook` | Check the webhook address with events we sign ourselves |
+| `pnpm preview:file` | Pack the example into one offline HTML file |
 
 ## If something goes wrong
 
@@ -68,6 +68,6 @@ Steps 4 and 5 save what the providers returned in `evidence/`.
 - `supabase/migrations` schema and row level security.
 - `tests/support` the local stand-ins.
 
-Read [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) for the provider details and [BUILD_STATUS.md](BUILD_STATUS.md) for what has and hasn't been verified.
+Judging? Start with [docs/JUDGE.md](docs/JUDGE.md). [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) has the provider details, and [BUILD_STATUS.md](BUILD_STATUS.md) says what has and hasn't been verified.
 
 The typeface is Geologica, under the SIL Open Font License. `src/components/logo.tsx` holds the logo as vectors.

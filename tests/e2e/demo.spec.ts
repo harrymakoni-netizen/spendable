@@ -17,7 +17,7 @@ async function look(page: Page, side: "Maya’s phone" | "Your screen") {
 function watch(page: Page) {
   const problems: string[] = [];
   page.on("pageerror", (e) => problems.push(`error: ${e.message}`));
-  page.on("request", (r) => { if (!r.url().startsWith("http://localhost:3101") && !r.url().startsWith("data:")) problems.push(`outside request: ${r.url()}`); });
+  page.on("request", (r) => { if (!r.url().startsWith("http://localhost:3101") && !r.url().startsWith("data:")) problems.push(`outside request: ${r.url()}`); if (new URL(r.url()).pathname.startsWith("/api/")) problems.push(`the example called ${r.url()}`); });
   page.on("dialog", (d) => problems.push(`dialog: ${d.message()}`));
   return problems;
 }
@@ -255,7 +255,11 @@ test("live pages on a demo-only server explain themselves", async ({ page }) => 
   expect(await (await page.request.get("/api/health")).json()).toEqual({ ok: true, mode: "demo", environment: null, mainnet: false, features: { example: true, payouts: false, cards: false } });
   expect((await page.request.get("/api/diagnostics")).status()).toBe(503);
   await page.goto("/impact");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nobody has made a real choice yet");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pilot not connected");
+  await expect(page.locator("main")).not.toContainText(/People invited|\b0\b/); // no zeros without a count
+  await page.getByRole("link", { name: "Check it yourself" }).click();
+  await expect(page.getByText("Pilot not connected, so there’s nothing to check here yet.")).toHaveCount(2);
+  await expect(page.locator("a[href*=basescan], a[href*='explorer.solana']")).toHaveCount(0);
   const response = await page.request.post("/api/paydays", { data: {}, headers: { origin: "http://localhost:3101" } });
   expect(response.status()).toBe(503);
 });
@@ -267,6 +271,8 @@ test("every demo screen fits and is accessible", async ({ page }, info) => {
   await inspect(page, "home");
   await page.goto("/impact");
   await inspect(page, "impact-empty");
+  await page.goto("/verify");
+  await inspect(page, "verify-empty");
   await page.goto("/pilot");
   await inspect(page, "pilot");
   await page.goto("/paydays/new");

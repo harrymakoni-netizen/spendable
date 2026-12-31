@@ -1,7 +1,7 @@
 import { generateKeyPairSync, sign, type KeyObject } from "node:crypto";
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type BrowserContext, type Page } from "@playwright/test";
+import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { getAddressDecoder } from "@solana/kit";
 import { createWalletClient, hexToString, http, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
@@ -139,4 +139,29 @@ export async function addSolanaWallet(context: BrowserContext): Promise<string> 
 
 export async function control(change: Record<string, unknown>) {
   await fetch("http://127.0.0.1:8804/set", { method: "POST", body: JSON.stringify(change) });
+}
+
+export async function openAsGuest(browser: Browser, who: { email: string; network: "Base" | "Solana" }, url: string): Promise<Page> {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  if (who.network === "Solana") await addSolanaWallet(context);
+  else await addEvmWallet(context);
+  const page = await context.newPage();
+  await page.goto(url);
+  await expect(page.locator("body")).not.toContainText(/USDC on|360|Website|Maya|Tari/); // nothing private before sign-in
+  await page.getByRole("button", { name: "Open my invitation" }).click();
+  await expect(page).toHaveURL(/\/claim\/open/);
+  await signIn(page, who.email);
+  await expect(page.getByRole("heading", { name: "You’ve been allocated" })).toBeVisible();
+  return page;
+}
+
+export async function chooseAndAgree(page: Page, network: "Base" | "Solana") {
+  await expect(page.getByRole("radio", { name: "Base" })).not.toBeChecked();
+  await expect(page.getByRole("radio", { name: "Solana" })).not.toBeChecked();
+  await page.getByRole("radio", { name: network }).check();
+  await page.getByRole("button", { name: "Save my choice" }).click();
+  await page.getByRole("button", { name: /Use Test/ }).click();
+  await expect(page.getByText("Confirmed as yours:")).toBeVisible();
+  await page.getByRole("button", { name: /Agree to receive at least/ }).click();
+  await expect(page.getByText("You’re all set")).toBeVisible();
 }

@@ -1,6 +1,6 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { LEAD_KEY } from "../support/stack";
-import { addEvmWallet, addSolanaWallet, control, inspect, signIn } from "./helpers";
+import { addEvmWallet, chooseAndAgree, control, inspect, openAsGuest, signIn } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -20,31 +20,6 @@ const person = (name: string) => lead.getByTestId(`person-${name}`);
 async function linkFor(name: string): Promise<string> {
   await person(name).getByRole("button", { name: /Make .* link|Replace link/ }).click();
   return person(name).getByRole("textbox").inputValue();
-}
-
-async function openAsGuest(browser: Browser, who: (typeof people)[number], url: string): Promise<Page> {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  if (who.network === "Solana") await addSolanaWallet(context);
-  else await addEvmWallet(context);
-  const page = await context.newPage();
-  await page.goto(url);
-  await expect(page.locator("body")).not.toContainText(/USDC on|360|Website|Maya|Tari/); // nothing private before sign-in
-  await page.getByRole("button", { name: "Open my invitation" }).click();
-  await expect(page).toHaveURL(/\/claim\/open/);
-  await signIn(page, who.email);
-  await expect(page.getByRole("heading", { name: "You’ve been allocated" })).toBeVisible();
-  return page;
-}
-
-async function chooseAndAgree(page: Page, network: "Base" | "Solana") {
-  await expect(page.getByRole("radio", { name: "Base" })).not.toBeChecked();
-  await expect(page.getByRole("radio", { name: "Solana" })).not.toBeChecked();
-  await page.getByRole("radio", { name: network }).check();
-  await page.getByRole("button", { name: "Save my choice" }).click();
-  await page.getByRole("button", { name: /Use Test/ }).click();
-  await expect(page.getByText("Confirmed as yours:")).toBeVisible();
-  await page.getByRole("button", { name: /Agree to receive at least/ }).click();
-  await expect(page.getByText("You’re all set")).toBeVisible();
 }
 
 test.beforeAll(async ({ browser }) => {
@@ -209,7 +184,7 @@ test("Maya sees her receipt and loads a sandbox card the lead can’t see", asyn
 test("activity marks local figures as local and hides small groups", async () => {
   await lead.goto("/impact");
   await expect(lead.getByText("These figures come from local stand-ins", { exact: false })).toBeVisible();
-  await expect(lead.getByText("Fewer than 5").first()).toBeVisible();
+  await expect(lead.getByText("Too few to show").first()).toBeVisible();
   await expect(lead.locator("main")).not.toContainText(/Maya|Tari|0x[0-9a-f]{6}/);
   await inspect(lead, "live-11-impact");
 });

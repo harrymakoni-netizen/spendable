@@ -21,6 +21,7 @@
     "local": "tsx scripts/local-stack.ts",
     "db:migrate": "tsx scripts/migrate.ts",
     "pilot:access": "tsx scripts/pilot-access.ts",
+    "pilot:proof": "tsx scripts/pilot-proof.ts",
     "pilot:delete": "tsx scripts/pilot-delete.ts",
     "verify:config": "tsx scripts/verify-config.ts",
     "verify:route": "tsx scripts/verify-route.ts",

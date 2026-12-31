@@ -88,7 +88,7 @@ export function CardView({ initial }: { initial: Data }) {
       </Notice>
       <h1 className="mt-6 text-[clamp(1.8rem,5vw,2.8rem)]">{card ? "Your virtual card" : "Get a virtual card"}</h1>
       <div aria-live="polite" className="mt-4 grid gap-3">
-        {message && <Notice tone="good">{message}</Notice>}
+        {message && <Notice>{message}</Notice>}
         {problem && <Notice tone="problem">{problem}</Notice>}
         {!data.configured && <Notice tone="problem">Test cards aren’t connected on this site yet, so you can’t order one. Your payment isn’t affected.</Notice>}
       </div>

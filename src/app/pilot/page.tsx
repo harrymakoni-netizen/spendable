@@ -58,7 +58,7 @@ export default async function PilotPage() {
         <div className="mt-14 flex flex-wrap gap-2">
           {can.payouts && <Link href="/paydays/new" className="btn btn-primary">Create a payout</Link>}
           <Link href="/demo" className={`btn ${can.payouts ? "btn-secondary" : "btn-primary"}`}>Try a payday</Link>
-          <Link href="/impact" className="btn btn-secondary">See how to verify it</Link>
+          <Link href="/verify" className="btn btn-secondary">See how to verify it</Link>
         </div>
       </div>
     </Page>

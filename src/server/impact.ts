@@ -1,40 +1,21 @@
 import "server-only";
 import { env } from "@/config/env";
+import { suppress, type Figures } from "@/domain/suppress";
 import { db } from "./db";
 
-/** Counts under this are withheld, so a figure can’t point at one person. */
-export const SMALLEST_GROUP = 5;
-
-export type Count = { value: number; withheld: boolean };
-
-export type Impact = {
-  environment: "testnet" | "local_stack";
-  invited: Count;
-  decisions: Count;
-  choseSolana: Count;
-  settledBase: Count;
-  settledSolana: Count;
-  netSolanaMicro: string | null;
-  cardOrders: Count;
-  repeatTeams: Count;
-  medianMinutesToDecide: number | null;
-};
-
-/** Zero is shown as zero. One to four is shown as “fewer than 5”. */
-export function guard(value: number): Count {
-  return value > 0 && value < SMALLEST_GROUP ? { value: SMALLEST_GROUP, withheld: true } : { value, withheld: false };
-}
+export type Impact = Figures & { environment: "testnet" | "local_stack"; since: string | null; asOf: string };
 
 /**
- * Real people only. Leaves out staff, staff-run paydays, approved testers who
- * invite themselves, and anything recorded in the other environment.
+ * Real invited people only. Leaves out staff and anything they run, people paying
+ * themselves or their own team, and records from the other environment. The guided
+ * example never reaches the database, so there is nothing of it to leave out.
  */
 export async function getImpact(): Promise<Impact> {
   const environment = env().environment;
   const [row] = await db()<
     {
       invited: number; decisions: number; solana: number; settled_base: number; settled_solana: number; net_solana: string;
-      repeat_teams: number; median_minutes: number | null;
+      card_orders: number; repeat_teams: number; timed: number; median_minutes: number | null; since: Date | null; as_of: Date;
     }[]
   >`
     with counted as (
@@ -42,9 +23,11 @@ export async function getImpact(): Promise<Impact> {
       join public.distributions d on d.id = a.distribution_id
       left join public.profiles p on p.id = a.recipient_id
       where d.environment = ${environment} and not d.is_test and not coalesce(p.is_staff, false)
-        and a.recipient_id is distinct from d.created_by
+        and not exists (select 1 from public.team_members m where m.team_id = d.team_id and m.user_id = a.recipient_id)
         and not exists (select 1 from public.tester_access t where t.email = a.email and t.is_staff)
+        and not exists (select 1 from public.profiles l where l.id = d.created_by and l.is_staff)
     ),
+    -- One decision per person, ever: the first they agreed to.
     first_choice as (
       select distinct on (recipient_id) recipient_id, chain, id from counted
       where recipient_id is not null and agreed_at is not null order by recipient_id, agreed_at
@@ -54,32 +37,38 @@ export async function getImpact(): Promise<Impact> {
       from first_choice f
       join public.usage_events opened on opened.allocation_id = f.id and opened.name = 'invite_opened'
       join public.usage_events agreed on agreed.allocation_id = f.id and agreed.name = 'terms_agreed'
+    ),
+    -- Counted only with our own finalised receipt behind it, not a status alone.
+    paid as (
+      select c.recipient_id, c.chain, c.received_at, c.received_net_micro, c.team_id, c.distribution_id from counted c
+      where c.received_at is not null and exists (
+        select 1 from public.payout_attempts p join public.chain_receipts r on r.attempt_id = p.id
+        where p.allocation_id = c.id and r.environment = ${environment}
+          and r.leg = case when c.chain = 'solana' then 'destination' else 'source' end)
     )
     select
       (select count(distinct email)::int from counted c where exists (select 1 from public.invites i where i.allocation_id = c.id)) as invited,
       (select count(*)::int from first_choice) as decisions,
       (select count(*)::int from first_choice where chain = 'solana') as solana,
-      (select count(distinct recipient_id)::int from counted where received_at is not null and chain = 'base') as settled_base,
-      (select count(distinct recipient_id)::int from counted where received_at is not null and chain = 'solana') as settled_solana,
-      (select coalesce(sum(received_net_micro), 0)::text from counted where received_at is not null and chain = 'solana') as net_solana,
-      (select count(*)::int from (select team_id from counted where received_at is not null group by team_id having count(distinct distribution_id) > 1) t) as repeat_teams,
-      (select percentile_cont(0.5) within group (order by minutes) from timing) as median_minutes`;
-  const [cards] = await db()<{ n: number }[]>`
-    select count(distinct o.user_id)::int as n from public.card_orders o join public.profiles p on p.id = o.user_id
-    where o.status = 'completed' and o.environment = ${environment} and not o.is_test and not p.is_staff and o.allocation_id is not null`;
-
-  const settledSolana = guard(row!.settled_solana);
-  const decisions = guard(row!.decisions);
+      (select count(distinct recipient_id)::int from paid where chain = 'base') as settled_base,
+      (select count(distinct recipient_id)::int from paid where chain = 'solana') as settled_solana,
+      (select coalesce(sum(received_net_micro), 0)::text from paid where chain = 'solana') as net_solana,
+      (select count(distinct o.user_id)::int from public.card_orders o join paid s on s.recipient_id = o.user_id and s.chain = 'solana'
+        where o.status = 'completed' and o.environment = ${environment} and not o.is_test and o.completed_at >= s.received_at) as card_orders,
+      (select count(*)::int from (select team_id from paid group by team_id having count(distinct distribution_id) > 1) t) as repeat_teams,
+      (select count(*)::int from timing) as timed,
+      (select percentile_cont(0.5) within group (order by minutes) from timing) as median_minutes,
+      (select min(i.created_at) from public.invites i join counted c on c.id = i.allocation_id) as since,
+      now() as as_of`;
+  const r = row!;
   return {
     environment,
-    invited: guard(row!.invited),
-    decisions,
-    choseSolana: decisions.withheld ? { value: SMALLEST_GROUP, withheld: true } : guard(row!.solana),
-    settledBase: guard(row!.settled_base),
-    settledSolana,
-    netSolanaMicro: settledSolana.withheld ? null : row!.net_solana,
-    cardOrders: guard(cards!.n),
-    repeatTeams: guard(row!.repeat_teams),
-    medianMinutesToDecide: decisions.withheld || row!.median_minutes === null ? null : Math.round(Number(row!.median_minutes)),
+    since: r.since?.toISOString() ?? null,
+    asOf: r.as_of.toISOString(),
+    ...suppress({
+      invited: r.invited, decisions: r.decisions, choseSolana: r.solana, settledBase: r.settled_base, settledSolana: r.settled_solana,
+      netSolanaMicro: BigInt(r.net_solana), cardOrders: r.card_orders, repeatTeams: r.repeat_teams, timed: r.timed,
+      medianMinutes: r.median_minutes === null ? null : Number(r.median_minutes),
+    }),
   };
 }
