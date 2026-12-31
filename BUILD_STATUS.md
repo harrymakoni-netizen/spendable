@@ -2,67 +2,75 @@
 
 Updated 31 December 2026. Submission closes 7 January 2027, end of day UTC.
 
-## Summary
+**Resume here:** all seven prompts in `Spendable_Claude_Improvements.md` are done as far as they can go without credentials. The first unfinished acceptance check is the real transfer in `docs/TESTNET_RUNBOOK.md`.
 
-The example, live payout flow, card flow and activity page are built and pass their tests on one computer. **Nothing has been checked against a real external provider yet.** The build workspace couldn't reach Base, Solana, Circle or Vibed, and no keys or test funds were available.
+## Labels
+
+- **local simulation**: ran against stand-ins on one computer, or uses made-up numbers.
+- **checked against live data**: our code read real replies from the provider, but Spendable didn't make the transaction.
+- **verified testnet** and **verified Vibed sandbox**: Spendable did it for real, with evidence saved. **Nothing has these labels yet.**
+- **unverified**: built, never run against the real service.
+
+## Verdict
+
+| Part | Verdict |
+|---|---|
+| Demo | Ready to release |
+| Pilot | Code complete, **not connected**. No database, keys or test funds exist yet |
+| Submission | Not competitive until a real person can use it. The rules ask for a live product, "not a demo" |
 
 ## Evidence
 
-States: implemented locally, provider verified, blocked, deferred.
-
-| Date | Milestone | State | Evidence |
-|---|---|---|---|
-| 31 Dec | Integer money, splits and the brief's 360 USDC fixture | Implemented locally | `tests/unit/money.test.ts` |
-| 31 Dec | Guided example: mixed, all Base, all Solana, paying early, failure, second payday, reset | Implemented locally | `tests/unit/demo.test.ts`, `tests/e2e/demo.spec.ts`, phone and desktop |
-| 31 Dec | Schema and row level security on every table | Implemented locally | `tests/db/access.test.ts` on real Postgres |
-| 31 Dec | Private links, email codes, wallet proofs, agreement | Implemented locally | `tests/db/access.test.ts`, `tests/e2e/live.spec.ts` with real secp256k1 and ed25519 signatures |
-| 31 Dec | Three-person mixed payday, partial failure, crash recovery, no double payment | Implemented locally | `tests/db/payouts.test.ts` on a local EVM with stand-in contracts; Circle and Solana are stand-ins |
-| 31 Dec | Card orders, freeze, signed webhooks | Implemented locally | `tests/db/cards.test.ts` against a stand-in built from Vibed's docs |
-| 31 Dec | Local signed webhook over HTTP: accepted, duplicate, refused | Implemented locally | Run with `curl` against `pnpm local`: 200, 200 duplicate, 401 |
-| 31 Dec | Layout at 360, 390, 768 and 1440px, WCAG 2.2 AA automated checks | Implemented locally | `inspect()` in `tests/e2e/helpers.ts`; screenshots reviewed by eye |
-| 31 Dec | Fresh clone, no secrets | Implemented locally | `pnpm install --frozen-lockfile`, `pnpm check`, exit 0 |
-| 31 Dec | Demo-only site on Vercel | Provider verified | https://spendable-ten.vercel.app, opened signed out. Example played from choice to result, `/api/health` says `demo` and `mainnet: false` |
-| | Base Sepolia to Solana devnet payment | **Blocked** | Needs test funds and a throwaway key: `pnpm verify:route` |
-| | Base Sepolia control payment | **Blocked** | Same: `pnpm verify:route --network base` |
-| | Vibed sandbox order | **Blocked** | Needs a `vbd_test_` key: `pnpm verify:card --order` |
-| | Real Vibed webhook | **Blocked** | Needs a public address and the webhook secret |
-| | Supabase email codes and hosted database | **Blocked** | Needs a Supabase project |
-| | Manual delivery (`verify:finish-mint`) | **Blocked** | Account order is unit tested against Circle's source. Never run on devnet |
-| | Real wallets: MetaMask, Phantom, Solflare | **Blocked** | Tested with injected test wallets only |
-| | Embedded wallet for people without one | Deferred | They're sent to Phantom or Solflare, with their choice saved |
-| | Savings and bill labels | Deferred | The brief makes these optional |
-| | Mainnet | Deferred | Not available in this build |
+| What | Label | Where |
+|---|---|---|
+| Guided example: every state, fee change, failure, lost contact, restart, second payday | local simulation | `tests/unit/demo.test.ts`, `tests/e2e/demo.spec.ts`, `demo-trust.spec.ts` |
+| Lead, two recipients on different networks, an unrelated lead, in separate browser sessions | local simulation | `tests/e2e/live.spec.ts`, `journeys.spec.ts` |
+| Expired and replaced links, fee re-approval, refresh while pending, duplicate webhook | local simulation | `tests/e2e/journeys.spec.ts` |
+| Payouts, recovery, no double payment, replaced deliveries | local simulation, real local EVM | `tests/db/payouts.test.ts` |
+| Card orders, quotas, ownership, declines, webhooks | local simulation | `tests/db/cards.test.ts` |
+| Activity figures can't be inflated or unpicked | local simulation | `tests/db/impact.test.ts`, `tests/unit/suppress.test.ts` |
+| Circle's contract, burn event, call, hook, message and fee formats | checked against live data | `tests/unit/circle-live.test.ts`, `tests/fixtures/circle-sandbox.json` |
+| Vibed's endpoints and reply shapes | read from its docs and OpenAPI file | `docs/INTEGRATIONS.md` |
+| Live demo at https://spendable-ten.vercel.app | the version **before** this sprint | Played signed out on 31 December |
+| Base Sepolia control payment, Base to Solana devnet, manual delivery | unverified | `docs/TESTNET_RUNBOOK.md` |
+| Vibed sandbox order, readback, freeze, webhook from Vibed | unverified | `docs/INTEGRATIONS.md`, "Prove it" |
+| Supabase sign-in and hosted database | unverified | `docs/PILOT_SETUP.md` |
+| MetaMask, Phantom, Solflare | unverified | Only injected test wallets have been used |
 
 ## Last full run
 
-`pnpm check` on the final code: lint and types clean, 131 unit and integration tests passed, production build passed, 25 browser tests passed. One browser test is skipped on the phone project because the desktop project covers all four sizes. `pnpm audit --prod`: no known vulnerabilities.
+`pnpm check` in a clean clone with no settings: **exit 0**. Lint and types clean, 178 unit and integration tests passed, production build passed, 42 browser tests passed. Three browser tests were **skipped on purpose**: the phone run skips the all-sizes pass and the QR code test, and the desktop run skips the phone-button test. `pnpm audit --prod`: no known vulnerabilities. `SPENDABLE_MODE=production` refuses to serve.
+
+## Sprint log, 31 December 2026
+
+**Prompt 1, demo trust.** Reproduced all four findings first: four regression tests failed on the old code. Every message now comes from one payment stage (`src/domain/progress.ts`), shared by the example and the live claim page. The sender's screen is given a restricted `LeadView` that doesn't change by a byte whatever Maya does with her card. A wrong message was also fixed: running out of balance used to say "the card is frozen". A payment already sent now survives a refresh, where the old example forgot it.
+
+**Prompt 2, pilot.** The code existed and the settings didn't: Vercel has only `SPENDABLE_MODE` and `APP_ORIGIN`, and there's no Supabase project for Spendable. Added a capability check, a setup report that tests each setting separately, a pilot page, reversible migrations, and tests with an unrelated account. Payouts run with cards off.
+
+**Prompt 3, transfer.** Compared our code with real public transfers. Found and fixed a weakness: Circle can name a pending delivery that's later replaced, and the tracker would have waited on it forever. Explorer links now appear only for transactions we checked ourselves. Before, a hash reported by the browser was linked straight away. *Blocked:* the real transfers, which need Harry's wallet and test funds.
+
+**Prompt 4, Vibed.** Live or unmarked events are refused, replies about another order change nothing, ordering stops before Vibed's own limits, and a decline we asked for is never shown as one Vibed decided. Evidence files say "local simulation" unless they came from the real sandbox. *Blocked:* the real order, which needs a `vbd_test_` key.
+
+**Prompt 5, judges.** New headline, a payment that pours into three, one clear button on phones, the fee challenge and a QR code. Measured: 9 presses after choosing, 30.5 seconds with a 3-second pause before each, in an automated phone browser. Before and after images are in `docs/screenshots/`. Checked at 360, 390, 768 and 1440px, plus 1024, 1200 and 1920.
+
+**Prompt 6, evidence.** "Pilot not connected" replaces zeros nobody counted. Figures are also hidden when subtracting them would reveal a small group. Card orders only count after a verified Solana payment. `/verify` shows only staff accounts that agreed, on both sides.
+
+**Prompt 7, release.** Three journeys: the anonymous demo passes. The mixed-network payout and the sandbox card order pass on local stand-ins and stop at the real services.
 
 ## Decisions
 
 - **Circle's Forwarding Service** delivers to Solana and opens the USDC account, so recipients need no SOL. No second bridge was added.
-- **Fast transfer** by default. `CCTP_SPEED=standard` switches it.
-- **Fee limit:** people agree to the least they'll receive, which is the live fee plus a quarter, rounded up to a cent. Above that, consent is cleared and they're asked again.
-- **People who are ready can be paid first.** Locking is per person, so one undecided teammate doesn't hold up the rest.
-- **The server keeps its own session** after Supabase checks the code, so row security behaves the same locally and hosted.
+- **Fee limit:** people agree to the live fee plus a quarter, rounded up to a cent. Above that they're asked again. The example is stricter, so the effect is easy to see.
+- **The example fee is 1.00 USDC, for easy sums.** Circle's sandbox quoted about 0.17 for 360 USDC on 31 December, including opening an account.
+- **People who are ready can be paid first.**
+- **A frozen card stays frozen** on the next payday. The old example quietly unfroze it.
+- **Two phones aren't paired.** The QR code opens a separate example and says so.
 - **viem and the Wallet Standard directly,** without wagmi or a wallet modal.
-- **Small groups hidden:** counts of one to four show as "Fewer than 5".
-- **Visual identity rebuilt from the supplied logo.** This replaces the ivory and serif direction in the original brief, at Harry's request. White, the logo's deep green (#0B2F24) and lime (#8FCD48), Geologica throughout, and one signature shape: the payday bar, cut at the slant of the S.
-- **The example shows both sides at once.** Maya's phone and the lead's screen react to each other. It replaced a five-step wizard.
 
-## Problems found by testing and fixed
+## Three highest-priority items
 
-- The example's card step showed 255.10 left in the wallet after buying a new card. The right figure is 245.05.
-- Every non-dynamic API route crashed in a production build, because Next passes no `params` there.
-- An abandoned payment that landed late could have been followed by a second one. The app now looks again before building another.
-- Returning to the payments list bounced people straight back into one payment.
+1. **Connect the pilot.** `docs/PILOT_SETUP.md`, steps 1 to 7. Without it nobody can use the product.
+2. **Make the first real transfers.** `docs/TESTNET_RUNBOOK.md`. Needs a throwaway wallet and faucet funds.
+3. **Prove Vibed.** A sandbox key, then `pnpm verify:card --order` and a test event from their dashboard.
 
-## Next steps, in order
-
-1. Apply to the hackathon if you haven't. Applications close **31 December**.
-2. Add https://spendable-ten.vercel.app to the hackathon submission. The demo is live, and pushes to `main` redeploy it.
-3. Get test USDC and Base Sepolia ETH into a throwaway wallet, set `VERIFY_BASE_SEPOLIA_KEY`, and run `pnpm verify:config`.
-4. `pnpm verify:route --to <base wallet> --network base --amount 1 --send`
-5. `pnpm verify:route --to <solana wallet> --amount 5 --send`
-6. Add `VIBED_API_KEY` and run `pnpm verify:card --order`
-7. Set up Supabase and run a full payday with two accounts of your own (docs/RELEASE.md, option B).
-8. Update this table from the files in `evidence/`, then record the demo.
+Also open: ask the organisers whether USDC meets the token rule.
