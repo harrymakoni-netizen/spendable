@@ -7,7 +7,7 @@ Live: https://spendable-ten.vercel.app (guided example, plus the invited pilot o
 ## Start here
 
 1. `BUILD_STATUS.md`: what works, what has never run for real, and the open items.
-2. `docs/PILOT_SETUP.md`: steps 1 to 6 are done. Next is the first sign-in and `/api/diagnostics` in step 7.
+2. `docs/PILOT_SETUP.md`: steps 1 to 6 are done. Sign-in works too. Next is reading `/api/diagnostics`, then the first test payment.
 3. `docs/TESTNET_RUNBOOK.md`: the first real test payment, after that.
 
 ## Where things stand, 31 December 2026
@@ -17,7 +17,7 @@ Live: https://spendable-ten.vercel.app (guided example, plus the invited pilot o
 - The Supabase project "Spendable" (`btjxmyoomxkxpfgpbjck`, US East) has all four migrations and one staff tester, Harry.
 - On Vercel, Production has `SPENDABLE_MODE=integration`, `APP_ORIGIN`, the database, Supabase and cron settings. Preview and Development stay on `demo`. No Vibed settings yet. To stop the pilot, set Production back to `demo` and redeploy.
 - The hackathon application is in. The live link still needs adding by 7 January.
-- Never run against the real services: sign-in, a Base Sepolia payment, delivery to Solana devnet, a Vibed sandbox order or webhook. They pass on local stand-ins only.
+- Never run against the real services: a Base Sepolia payment, delivery to Solana devnet, a Vibed sandbox order or webhook. They pass on local stand-ins only.
 - Questions for the organisers: does plain USDC meet the token rule, and does Vibed's sandbox count as using Vibed?
 
 ## Rules from Harry

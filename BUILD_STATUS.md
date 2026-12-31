@@ -16,7 +16,7 @@ Updated 31 December 2026. Submission closes 7 January 2027, end of day UTC.
 | Part | Verdict |
 |---|---|
 | Demo | **Released** 31 December |
-| Pilot | **Switched on** 31 December, test networks only. The live site reaches its database. Sign-in, a real test payment and cards are still unverified |
+| Pilot | **Switched on** 31 December, test networks only. The live site reaches its database. Sign-in works. A real test payment and cards are still unverified |
 | Submission | Not competitive until a real person can use it. The rules ask for a live product, "not a demo" |
 
 ## Evidence
@@ -35,7 +35,7 @@ Updated 31 December 2026. Submission closes 7 January 2027, end of day UTC.
 | Base Sepolia control payment, Base to Solana devnet, manual delivery | unverified | `docs/TESTNET_RUNBOOK.md` |
 | Vibed sandbox order, readback, freeze, webhook from Vibed | unverified | `docs/INTEGRATIONS.md`, "Prove it" |
 | Hosted database | connected | `/api/health` on the live site says `payouts: true`, which needs the database to answer at the right version. One staff tester |
-| Supabase sign-in | unverified | `docs/PILOT_SETUP.md` |
+| Supabase sign-in | **works on the live site** | 31 December: Harry signed in with an emailed code. The database shows one confirmed user and one session. The returning-user email (*Magic link*) has not been tried |
 | MetaMask, Phantom, Solflare | unverified | Only injected test wallets have been used |
 
 ## Last full run
@@ -78,7 +78,7 @@ Updated 31 December 2026. Submission closes 7 January 2027, end of day UTC.
 
 ## Three highest-priority items
 
-1. **Finish connecting the pilot.** `docs/PILOT_SETUP.md`, step 7: sign in with an emailed code, then read `/api/diagnostics`.
+1. **Finish connecting the pilot.** `docs/PILOT_SETUP.md`, step 7: sign-in is done, so read `/api/diagnostics`.
 2. **Make the first real transfers.** `docs/TESTNET_RUNBOOK.md`. Needs a throwaway wallet and faucet funds.
 3. **Prove Vibed.** A sandbox key, then `pnpm verify:card --order` and a test event from their dashboard.
 

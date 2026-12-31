@@ -5,14 +5,13 @@
 | Part | Ready? | Why |
 |---|---|---|
 | Demo | **Yes** | Works with no settings. Tested on phone and desktop |
-| Pilot | **No** | Switched on for invited testers and connected to its database, but no real sign-in, test payment or card order has been made |
+| Pilot | **No** | Switched on for invited testers and connected to its database, but no real test payment or card order has been made |
 | Submission | **Not yet competitive** | The rules ask for a live product with real users. A demo alone answers neither |
 
 **Blockers, most important first**
 
 1. No real Base Sepolia to Solana devnet payment by Spendable. See TESTNET_RUNBOOK.md.
 2. No real Vibed sandbox order or webhook. See INTEGRATIONS.md, "Prove it".
-3. Signing in with a real emailed code has not been tried. See PILOT_SETUP.md, step 7.
 
 Mainnet isn't supported, on purpose. It would need new addresses, a security review, legal advice and Vibed's approval.
 
