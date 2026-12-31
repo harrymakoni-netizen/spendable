@@ -76,7 +76,7 @@ export function CardView({ initial }: { initial: Data }) {
       <div aria-live="polite" className="mt-4 grid gap-3">
         {message && <Notice tone="good">{message}</Notice>}
         {problem && <Notice tone="problem">{problem}</Notice>}
-        {!data.configured && <Notice tone="problem">The Vibed sandbox key isn’t set up on this server, so cards can’t be ordered yet.</Notice>}
+        {!data.configured && <Notice tone="problem">Test cards aren’t connected on this site yet, so you can’t order one. Your payment isn’t affected.</Notice>}
       </div>
 
       <div className="mt-6 grid items-start gap-5 lg:grid-cols-2">

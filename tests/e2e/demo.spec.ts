@@ -167,10 +167,19 @@ test("works from the keyboard", async ({ page }) => {
 });
 
 test("live pages on a demo-only server explain themselves", async ({ page }) => {
-  for (const path of ["/paydays/new", "/card", `/claim/${"a".repeat(43)}`]) {
+  for (const [path, title] of [
+    ["/paydays/new", "This site runs the example only"], ["/card", "Test cards aren’t switched on here"],
+    [`/claim/${"a".repeat(43)}`, "This invitation can’t be opened here"], ["/claim/open", "This invitation can’t be opened here"],
+  ] as const) {
     await page.goto(path);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("isn’t open on this site yet");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Payouts" })).toHaveCount(0);
+    await page.getByRole("link", { name: "How the pilot works" }).click();
+    await expect(page.getByText("Not connected yet")).toHaveCount(2);
+    await expect(page.getByRole("link", { name: "Create a payout" })).toHaveCount(0);
   }
+  expect(await (await page.request.get("/api/health")).json()).toEqual({ ok: true, mode: "demo", environment: null, mainnet: false, features: { example: true, payouts: false, cards: false } });
+  expect((await page.request.get("/api/diagnostics")).status()).toBe(503);
   await page.goto("/impact");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nobody has made a real choice yet");
   const response = await page.request.post("/api/paydays", { data: {}, headers: { origin: "http://localhost:3101" } });

@@ -23,12 +23,22 @@ export function TxLink({ chain, hash, environment, label }: { chain: "base" | "s
   );
 }
 
-export function DemoOnly({ what }: { what: string }) {
+/** Shown instead of a live page this server can’t offer, whichever way someone got there. */
+export function NotOpen({ what, state }: { what: "payouts" | "claim" | "card"; state: "demo_only" | "unavailable" }) {
+  const title = state === "unavailable" ? "This isn’t available right now"
+    : { payouts: "This site runs the example only", claim: "This invitation can’t be opened here", card: "Test cards aren’t switched on here" }[what];
   return (
     <div className="grid max-w-xl gap-5 pt-10">
-      <h1 className="text-[clamp(1.8rem,5vw,2.6rem)]">{what} isn’t open on this site yet</h1>
-      <p>Test-network payouts need a database, sign-in and provider keys, and this server doesn’t have them set up. The guided example works without any of that.</p>
-      <div><Link href="/demo" className="btn btn-primary">Try a payday</Link></div>
+      <h1 className="text-[clamp(1.8rem,5vw,2.6rem)]">{title}</h1>
+      {state === "unavailable" ? (
+        <p>We can’t reach the pilot’s records, so nothing can be created or changed. Payments already sent keep moving on their own networks. Try again in a few minutes.</p>
+      ) : (
+        <p>{what === "claim" ? "Test-network payments aren’t switched on for this site, so there’s nothing behind this link. Check the address with the person who sent it." : "Test-network payouts aren’t switched on for this site. The guided example shows the whole payday, and the pilot page explains how the real test works."}</p>
+      )}
+      <div className="grid gap-2 sm:flex">
+        <Link href="/demo" className="btn btn-primary">Try a payday</Link>
+        <Link href="/pilot" className="btn btn-secondary">How the pilot works</Link>
+      </div>
     </div>
   );
 }

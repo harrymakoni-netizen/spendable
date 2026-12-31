@@ -175,6 +175,12 @@ export function createVibedProvider(options: { baseUrl: string; apiKey: string |
       };
     },
 
+    /** The sandbox account’s pretend balance. Proves the key is accepted and is a test key. */
+    async getSandboxBalance(): Promise<bigint> {
+      const body = sandboxOnly(z.object({ livemode: z.boolean().optional(), balance_usd: amount }), await call("GET", "/api/v1/balance"));
+      return decimalToUnits(body.balance_usd, 2);
+    },
+
     /** New online card with its first load, or a load onto an existing card. */
     async createPayment(input: { operationKey: string; clientRef: string; creditCents: bigint; cardId: string | null }) {
       // The documented field is a JSON number. Whole cents under a million dollars survive that exactly.

@@ -15,7 +15,7 @@ import { EnvironmentNote, TxLink } from "./bits";
 
 type Costs = Json<Awaited<ReturnType<typeof compareCosts>>>;
 
-export function ClaimView({ initial, origin }: { initial: Claim; origin: string }) {
+export function ClaimView({ initial, origin, cards }: { initial: Claim; origin: string; cards: boolean }) {
   const [claim, setClaim] = useState(initial);
   const [costs, setCosts] = useState<Costs | null>(null);
   const [changing, setChanging] = useState(initial.chain === null);
@@ -81,7 +81,7 @@ export function ClaimView({ initial, origin }: { initial: Claim; origin: string 
                 <button type="button" className="link min-h-11" onClick={() => setChanging(true)}>Change</button>
               </p>
             ) : (
-              <NetworkForm costs={costs} current={claim.chain} busy={busy} onSave={(chain) => run(async () => { await api(`claims/${id}/choice`, { body: { chain } }); setChanging(false); })} />
+              <NetworkForm cards={cards} costs={costs} current={claim.chain} busy={busy} onSave={(chain) => run(async () => { await api(`claims/${id}/choice`, { body: { chain } }); setChanging(false); })} />
             )}
           </li>
           {claim.chain && !changing && (
@@ -144,9 +144,18 @@ export function ClaimView({ initial, origin }: { initial: Claim; origin: string 
           </div>
           {received && claim.chain === "solana" && (
             <div className="mt-6 rounded-md bg-mist p-5">
-              <h2 className="text-2xl">Put some on a virtual card?</h2>
-              <p className="mt-2">It’s optional, and it’s a separate test in Vibed’s sandbox. It won’t use the test USDC you just received.</p>
-              <Link href="/card" className="btn btn-primary mt-4">Open the card page</Link>
+              {cards ? (
+                <>
+                  <h2 className="text-2xl">Put some on a virtual card?</h2>
+                  <p className="mt-2">It’s optional, and it’s a separate test in Vibed’s sandbox. It won’t use the test USDC you just received.</p>
+                  <Link href="/card" className="btn btn-primary mt-4">Open the card page</Link>
+                </>
+              ) : (
+                <>
+                  <h2 className="text-xl">Virtual cards aren’t connected yet</h2>
+                  <p className="mt-1">Your payment is complete without one. Nothing else is needed from you.</p>
+                </>
+              )}
             </div>
           )}
         </section>
@@ -160,7 +169,7 @@ export function ClaimView({ initial, origin }: { initial: Claim; origin: string 
   );
 }
 
-function NetworkForm({ costs, current, busy, onSave }: { costs: Costs | null; current: "base" | "solana" | null; busy: boolean; onSave: (chain: "base" | "solana") => Promise<void> }) {
+function NetworkForm({ cards, costs, current, busy, onSave }: { cards: boolean; costs: Costs | null; current: "base" | "solana" | null; busy: boolean; onSave: (chain: "base" | "solana") => Promise<void> }) {
   const [choice, setChoice] = useState(current);
   const [asked, setAsked] = useState(false);
   const solana = costs?.solana;
@@ -186,14 +195,14 @@ function NetworkForm({ costs, current, busy, onSave }: { costs: Costs | null; cu
               </span>
               <span className="figures mt-2 grid gap-0.5 text-[0.9375rem] leading-snug">
                 {lines[network].map((line, i) => <span key={line} className={i === 0 ? "font-semibold" : "text-moss"}>{line}</span>)}
-                <span className="text-moss">{network === "solana" ? "Virtual card, if you want one" : "No virtual card"}</span>
+                <span className="text-moss">{network === "base" ? "No virtual card" : cards ? "Virtual card, if you want one" : "Virtual card not connected yet"}</span>
               </span>
             </label>
           ))}
         </div>
         {asked && !choice && <p id="network-problem" role="alert" className="mt-2 text-brick">Choose Base or Solana to continue.</p>}
       </fieldset>
-      {example && repeat && (
+      {cards && example && repeat && (
         <p className="text-[0.9375rem] text-moss">
           The card is optional and for online shopping only. Putting $100 on a new one costs ${formatCents(example.totalCents - 10_000n)} extra at Vibed’s current
           prices, or ${formatCents(repeat.totalCents - 10_000n)} if you already have one.

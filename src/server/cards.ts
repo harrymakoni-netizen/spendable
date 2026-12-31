@@ -74,6 +74,7 @@ export const NewOrder = z.object({ amount: z.string().max(12) }).strict();
 
 export async function createOrder(person: Person, input: z.infer<typeof NewOrder>): Promise<{ id: string }> {
   const access = await requireCardAccess(person);
+  if (!env().VIBED_API_KEY) throw new AppError(503, "CARDS_OFF", "Test cards aren’t connected on this site yet. Your payment isn’t affected.");
   const credit = parseCents(input.amount);
   await rateLimit(`card-order:${person.id}`, 6, 3_600);
   await rateLimit("card-order:all", 40, 600);
@@ -151,7 +152,8 @@ export async function syncOrder(orderId: string): Promise<void> {
       cardRef = await syncCard(order.user_id, payment.cardId);
     }
     await db()`
-      update public.card_orders set provider_payment_id = ${payment.id}, status = ${payment.status}, card_id = ${cardRef},
+      update public.card_orders set provider_payment_id = ${payment.id}, status = ${payment.status},
+        completed_at = case when ${payment.status === "completed"} then coalesce(completed_at, now()) end, card_id = ${cardRef},
         price_cents = ${payment.priceCents?.toString() ?? order.price_cents}, fee_cents = ${payment.feeCents?.toString() ?? order.fee_cents},
         pay_amount_micro = ${payment.payAmountMicro?.toString() ?? order.pay_amount_micro},
         received_micro = ${payment.receivedMicro?.toString() ?? order.received_micro},

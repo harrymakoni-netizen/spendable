@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { DemoOnly } from "@/components/live/bits";
+import { NotOpen } from "@/components/live/bits";
 import { ClaimView } from "@/components/live/claim-view";
 import { BindInvite } from "@/components/live/open-invite";
 import { SignIn, SignOut } from "@/components/live/sign-in";
 import { Page } from "@/components/page";
 import { Usdc } from "@/components/ui";
-import { env, isIntegration } from "@/config/env";
+import { env } from "@/config/env";
+import { capabilities } from "@/server/capabilities";
 import { getClaim, inviteHint, listClaims, needsClaiming } from "@/server/claims";
 import { AppError } from "@/server/errors";
 import { currentInviteId, currentPerson } from "@/server/session";
@@ -16,7 +17,8 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Your payment", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 export default async function OpenClaim({ searchParams }: { searchParams: Promise<{ payment?: string }> }) {
-  if (!isIntegration()) return <Page narrow><DemoOnly what="Claiming a payment" /></Page>;
+  const { state, cards } = await capabilities();
+  if (state !== "open") return <Page narrow><NotOpen what="claim" state={state} /></Page>;
   const { payment } = await searchParams;
   const person = await currentPerson();
   const inviteId = await currentInviteId();
@@ -39,7 +41,7 @@ export default async function OpenClaim({ searchParams }: { searchParams: Promis
       throw error;
     });
     if (!claim) redirect("/claim/open");
-    return <Page narrow app><ClaimView initial={claim} origin={new URL(env().APP_ORIGIN).origin} /><div className="mt-4"><SignOut email={person.email} /></div></Page>;
+    return <Page narrow app><ClaimView initial={claim} cards={cards} origin={new URL(env().APP_ORIGIN).origin} /><div className="mt-4"><SignOut email={person.email} /></div></Page>;
   }
 
   const claims = await listClaims(person);

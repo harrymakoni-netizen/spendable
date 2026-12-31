@@ -1,0 +1,72 @@
+# Pilot setup
+
+What's set today, what's missing, and the exact order to switch the pilot on. No values are shown here, and none should ever go into a chat.
+
+## What was checked on 31 December 2026
+
+| Item | Found | How |
+|---|---|---|
+| Vercel settings | Only `SPENDABLE_MODE=demo` and `APP_ORIGIN`. Nothing else is set | Listed names on the project |
+| Supabase project for Spendable | **None exists.** The account has three others, none of them for this app | Listed projects |
+| Database version | Not applicable until the project exists. The code needs version 3 | `SCHEMA_VERSION` in `src/config/schema.ts` |
+| Sign-in | Not configured. It uses 6-digit email codes, so there are **no redirect addresses to register** | `src/server/auth.ts` |
+| Vibed sandbox key and webhook | Not set | Vercel settings |
+| Network addresses (RPC) | Not set, so the public ones would be used. They're rate limited | Vercel settings |
+| Circle's sandbox | Needs no key. It answered with live fees | Read once with a web tool, not by the app |
+
+So "This site runs the example only" isn't an error. The code is there and the settings aren't.
+
+## Every setting
+
+"Redeploy" means Vercel only picks up a change after a new deployment. All of them are **server only**: none may be renamed to start with `NEXT_PUBLIC_`.
+
+| Name | Where it comes from | Needed for | Environment | Redeploy |
+|---|---|---|---|---|
+| `SPENDABLE_MODE` | You choose: `demo` or `integration` | Everything | Production, Preview | Yes |
+| `APP_ORIGIN` | The site's exact address, `https://`, no final slash | Private links, sign-in, request checks | Production | Yes |
+| `DATABASE_URL` | Supabase > Connect > Transaction pooler | Payouts | Production | Yes |
+| `SUPABASE_URL` | Supabase > Project settings > Data API | Payouts | Production | Yes |
+| `SUPABASE_PUBLISHABLE_KEY` | Supabase > Project settings > API keys > Publishable | Payouts | Production | Yes |
+| `CRON_SECRET` | Make one: `openssl rand -hex 32` | Checking unfinished payments when nobody has the page open | Production | Yes |
+| `VIBED_API_KEY` | Vibed developer dashboard > sandbox key, `vbd_test_…` | Cards only | Production | Yes |
+| `VIBED_WEBHOOK_SECRET` | Vibed developer dashboard > Webhooks | Cards only | Production | Yes |
+| `BASE_SEPOLIA_RPC_URL` | Any provider, Base Sepolia endpoint | Optional, recommended | Production | Yes |
+| `SOLANA_DEVNET_RPC_URL` | Any provider, Solana devnet endpoint | Optional, recommended | Production | Yes |
+| `CCTP_SPEED` | `fast` (default) or `standard` | Optional | Production | Yes |
+| `PROVIDER_STACK` | Leave unset | Local testing only. Refused on Vercel when `local` | Local | |
+| `AUTH_PROVIDER` | Leave unset | Local testing only. Refused on Vercel when `local` | Local | |
+| `CIRCLE_IRIS_URL` | Leave unset | Local testing only | Local | |
+| `VIBED_BASE_URL` | Leave unset | Local testing only | Local | |
+| `VERCEL_ENV` | Set by Vercel | Refusing local stand-ins in a deployment | All | |
+
+Payouts work without the two Vibed settings. Card controls switch off and say so.
+
+## Check it safely
+
+| What | How | Shows |
+|---|---|---|
+| Every setting and service, one by one | `pnpm verify:config` | Set, missing or wrong for each. Never a value |
+| The same, on the deployed site | Sign in as staff, open `/api/diagnostics` | The same report. Everyone else gets "not found" |
+| What visitors can use | `/api/health` | `features.payouts` and `features.cards`, true or false |
+
+`verify:config` checks the chain numbers, that USDC and Circle's contract exist at the expected addresses, the database version, row level security, Supabase's email sign-in switch, Vibed's key, whether Vibed has ever delivered a webhook, and whether the deployed site is really running in the mode you set.
+
+## Your checklist, in order
+
+Steps 1 to 7 switch on payouts. Steps 8 and 9 add cards.
+
+1. **Create a Supabase project** used only for this pilot. Any region near your testers.
+2. Copy `.env.example` to `.env.local`, then fill in `SPENDABLE_MODE=integration`, `APP_ORIGIN`, `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `CRON_SECRET`.
+3. In Supabase, open **Authentication > Emails**. Put `{{ .Token }}` in both the *Magic link* and *Confirm signup* templates, so people get a code.
+4. In **Authentication > Emails > SMTP settings**, add your own sender. The built-in one only reaches members of your Supabase project.
+5. Run `pnpm db:migrate`, then `pnpm pilot:access add <your email> --staff`, then `pnpm verify:config`. Fix anything marked WRONG or FAILED.
+6. Add the same settings to Vercel (Production) and redeploy.
+7. Open `/api/health`. `features.payouts` should be `true`. Then sign in on `/paydays/new` with your own email.
+8. In Vibed's developer dashboard, create a **sandbox** key. Add `VIBED_API_KEY`, then set the webhook to `https://<your address>/api/webhooks/vibed`, add `VIBED_WEBHOOK_SECRET`, and redeploy.
+9. Press **Send test event** in Vibed's dashboard. `pnpm verify:config` should then show a time next to "Vibed webhook, received from Vibed".
+
+After that, follow [TESTNET_RUNBOOK.md](TESTNET_RUNBOOK.md) for the first real test payment.
+
+## Undoing a database change
+
+Each new migration has a matching file in `supabase/down/`. Put the previous version of the app back first, then run that file.

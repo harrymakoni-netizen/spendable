@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { DemoOnly } from "@/components/live/bits";
+import { NotOpen } from "@/components/live/bits";
 import { PaydayView } from "@/components/live/payday-view";
 import { Page } from "@/components/page";
-import { isIntegration } from "@/config/env";
+import { capabilities } from "@/server/capabilities";
 import { AppError } from "@/server/errors";
 import { getPaydayForLead } from "@/server/paydays";
 import { currentPerson } from "@/server/session";
@@ -12,7 +12,8 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Payday", robots: { index: false }, referrer: "no-referrer" };
 
 export default async function PaydayPage({ params }: { params: Promise<{ id: string }> }) {
-  if (!isIntegration()) return <Page><DemoOnly what="This payday" /></Page>;
+  const { state } = await capabilities();
+  if (state !== "open") return <Page><NotOpen what="payouts" state={state} /></Page>;
   const { id } = await params;
   const person = await currentPerson();
   if (!person?.canLead) redirect("/paydays/new");

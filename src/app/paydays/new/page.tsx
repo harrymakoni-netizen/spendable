@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { DemoOnly } from "@/components/live/bits";
+import { NotOpen } from "@/components/live/bits";
 import { NewPayday } from "@/components/live/new-payday";
 import { SignIn, SignOut } from "@/components/live/sign-in";
 import { Page } from "@/components/page";
 import { Notice, Usdc } from "@/components/ui";
-import { env, isIntegration } from "@/config/env";
+import { env } from "@/config/env";
+import { capabilities } from "@/server/capabilities";
 import { listPaydays } from "@/server/paydays";
 import { currentPerson } from "@/server/session";
 
@@ -13,7 +14,8 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Create a payout", robots: { index: false } };
 
 export default async function NewPaydayPage() {
-  if (!isIntegration()) return <Page><DemoOnly what="Creating a payout" /></Page>;
+  const { state } = await capabilities();
+  if (state !== "open") return <Page><NotOpen what="payouts" state={state} /></Page>;
   const person = await currentPerson();
   if (!person) {
     return (

@@ -4,6 +4,7 @@
  *
  *   pnpm local            development server on http://localhost:3000
  *   pnpm local --start    production build (run pnpm build first)
+ *   pnpm local --no-cards payouts without a Vibed key
  */
 import { spawn } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
@@ -24,13 +25,13 @@ const database = await startPostgres({ port: 54_329, dir: process.getuid?.() ===
 const stack = await startProviders({ webhook: { url: `${origin}/api/webhooks/vibed`, secret }, blockTime: 1 });
 
 const sql = postgres(database.url, { max: 1 });
-await sql`insert into public.tester_access (email) values ('lead@example.com') on conflict do nothing`;
+await sql`insert into public.tester_access (email) values ('lead@example.com'), ('other-lead@example.com') on conflict do nothing`;
 await sql.end();
 
 const app = spawn(path.join(ROOT, "node_modules/.bin/next"), [has("--start") ? "start" : "dev", "-p", String(port)], {
   cwd: ROOT,
   stdio: "inherit",
-  env: { ...process.env, ...stack.env, DATABASE_URL: database.url, APP_ORIGIN: origin, VIBED_WEBHOOK_SECRET: secret, CRON_SECRET: "local-cron-secret" },
+  env: { ...process.env, ...stack.env, DATABASE_URL: database.url, APP_ORIGIN: origin, VIBED_WEBHOOK_SECRET: secret, CRON_SECRET: "local-cron-secret", ...(has("--no-cards") ? { VIBED_API_KEY: "" } : {}) },
 });
 
 console.info(`

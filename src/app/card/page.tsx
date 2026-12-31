@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { DemoOnly } from "@/components/live/bits";
+import { NotOpen } from "@/components/live/bits";
 import { CardView } from "@/components/live/card-view";
 import { SignIn, SignOut } from "@/components/live/sign-in";
 import { Page } from "@/components/page";
-import { env, isIntegration } from "@/config/env";
+import { env } from "@/config/env";
 import { toJson } from "@/lib/api";
+import { capabilities } from "@/server/capabilities";
 import { getCardPage } from "@/server/cards";
 import { AppError } from "@/server/errors";
 import { currentPerson } from "@/server/session";
@@ -14,7 +15,8 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Your virtual card", robots: { index: false }, referrer: "no-referrer" };
 
 export default async function CardPage() {
-  if (!isIntegration()) return <Page><DemoOnly what="The card page" /></Page>;
+  const { state } = await capabilities();
+  if (state !== "open") return <Page><NotOpen what="card" state={state} /></Page>;
   const person = await currentPerson();
   if (!person) {
     return (

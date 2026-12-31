@@ -14,6 +14,7 @@ const people = [
 let lead: Page;
 let wallet: Awaited<ReturnType<typeof addEvmWallet>>;
 const guests: Record<string, Page> = {};
+const urls: Record<string, string> = {};
 const person = (name: string) => lead.getByTestId(`person-${name}`);
 
 async function linkFor(name: string): Promise<string> {
@@ -76,6 +77,7 @@ test("the lead signs in and splits a payday", async () => {
 test("each person gets a private link and decides alone", async ({ browser, request }) => {
   for (const who of people) {
     const url = await linkFor(who.name);
+    urls[who.name] = url;
     const preview = await request.get(url); // a chat app fetching a preview
     expect(preview.headers()["referrer-policy"]).toBe("no-referrer");
     await lead.reload();
@@ -106,6 +108,29 @@ test("someone with the link but the wrong email gets nowhere", async ({ browser 
   await expect(page.locator("main")).not.toContainText("360");
   await page.getByRole("link", { name: /240/ }).click();
   await expect(page.getByText("You’re all set")).toBeVisible();
+  await context.close();
+});
+
+test("another approved lead can’t open this payday, its people or its links", async ({ browser }) => {
+  const context = await browser.newContext();
+  const other = await context.newPage();
+  await other.goto("/paydays/new");
+  await signIn(other, "other-lead@example.com");
+  await expect(other.getByRole("heading", { name: "Create a payout" })).toBeVisible();
+  await expect(other.locator("main")).not.toContainText("Website redesign");
+  const paydayId = lead.url().split("/").at(-1)!;
+  await other.goto(`/paydays/${paydayId}`);
+  await expect(other.locator("main")).not.toContainText(/Website redesign|Maya|1,200/);
+  const headers = { origin: "http://localhost:3102" };
+  for (const path of ["check", "review", "approval"]) expect((await other.request.post(`/api/paydays/${paydayId}/${path}`, { data: path === "check" ? { force: false } : {}, headers })).status(), path).toBe(404);
+  expect((await other.request.get(`/api/paydays/${paydayId}/export`)).status()).toBe(404);
+  const mayaId = new URL(guests.Maya!.url()).searchParams.get("payment")!;
+  expect((await other.request.get(`/api/claims/${mayaId}`)).status()).toBe(404);
+  // Maya’s own link, opened while signed in as somebody else.
+  await other.goto(urls.Maya!);
+  await other.getByRole("button", { name: "Open my invitation" }).click();
+  await expect(other.getByText("This invitation is for a different email address", { exact: false })).toBeVisible();
+  await expect(other.locator("main")).not.toContainText(/360|Maya/);
   await context.close();
 });
 
